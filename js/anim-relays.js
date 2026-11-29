@@ -69,7 +69,7 @@
       box(104, 140, 72, 66, { fill: '#e9edf1' }) + tx(140, 155, 'OCR（T）', { mid: 1, size: 10, bold: 1, fill: '#182a37' }) + box(112, 162, 56, 14, { id: 'oc-fT', fill: '#5a616b', stroke: '#3a3f46' }) + tx(140, 172.5, '動作表示', { mid: 1, size: 8.5, fill: '#fff' }) + tx(140, 197, 'a接点', { mid: 1, size: 9, fill: '#5c6e7b' }) +
       dot(40, 206, '#c3ccd6') + dot(72, 206, '#c3ccd6') + dot(124, 206, '#c3ccd6') + dot(156, 206, '#c3ccd6') +
       // 引き外しの回路（a接点 → TC）と制御電源
-      wire('M72 210V220H210V73H200M156 210V220', 'trip') + wire('M40 210V232H124V210', 'pw') + tx(82, 245, '制御電源（例）', { mid: 1, size: 9, fill: '#7ed38f' }) +
+      wire('M72 210 V220H210 V73H200M156 210 V220', 'trip') + wire('M40 210 V232H124V210', 'pw') + tx(82, 245, '制御電源（例）', { mid: 1, size: 9, fill: '#7ed38f' }) +
       K.flow('oc-cf', C.ct) + K.flow('oc-tf', C.trip) + K.flow('oc-if', C.test) +
       tester(p) +
       lead('oc-li1', 'M222 110C180 110 150 128 120 128H56Q48 128 48 116', '#d8453a', [48, 116]) +
@@ -83,7 +83,7 @@
       K.show(s, 'oc-link', st.link === false ? 0.15 : 1);
       if (st.bar) { K.move(s, 'oc-bar', [72, L(70, 96, st.bar)]); K.show(s, 'oc-bar', 1); } else K.show(s, 'oc-bar', 0);
       K.flowOn(s, 'oc-cf', st.link === false ? 'M48 33V96M72 57V96' : 'M48 33V140M72 57V126H140V140', st.ct, t * 3);
-      K.flowOn(s, 'oc-tf', 'M40 232V210M72 210V220H210V73H200', st.trip, t * 4);
+      K.flowOn(s, 'oc-tf', 'M40 232V210M72 210 V220H210 V73H200', st.trip, t * 4);
       K.flowOn(s, 'oc-if', 'M222 110C180 110 150 128 120 128H56Q48 128 48 116', st.inj, t * 4);
       reveal(s, 'oc-li1', st.li || 0); reveal(s, 'oc-li2', st.li || 0); reveal(s, 'oc-lt1', st.lt || 0); reveal(s, 'oc-lt2', st.lt || 0);
       flag(s, 'oc-fR', st.fR); flag(s, 'oc-fT', false);
@@ -143,7 +143,7 @@
       box(20, 132, 130, 74, { fill: '#e9edf1' }) + tx(85, 152, 'DGR', { mid: 1, size: 11, bold: 1, fill: '#182a37' }) + tx(30, 146, 'Io', { size: 9, bold: 1, fill: '#2f6fa8' }) + tx(140, 146, 'Vo', { end: 1, size: 9, bold: 1, fill: '#7a4fb8' }) +
       box(50, 160, 70, 14, { id: 'dg-f', fill: '#5a616b', stroke: '#3a3f46' }) + tx(85, 170.5, '動作表示', { mid: 1, size: 8.5, fill: '#fff' }) + tx(115, 197, 'a接点', { mid: 1, size: 9, fill: '#5c6e7b' }) +
       dot(100, 206, '#c3ccd6') + dot(130, 206, '#c3ccd6') +
-      wire('M130 210V220H210V73H200', 'trip') + wire('M100 210V232', 'pw') + tx(60, 245, '制御電源（例）', { mid: 1, size: 9, fill: '#7ed38f' }) +
+      wire('M130 210 V220H210 V73H200', 'trip') + wire('M100 210 V232', 'pw') + tx(60, 245, '制御電源（例）', { mid: 1, size: 9, fill: '#7ed38f' }) +
       K.flow('dg-fI', C.ct) + K.flow('dg-fV', C.vo) + K.flow('dg-tf', C.trip) + K.flow('dg-if', C.test) +
       tester(p) +
       lead('dg-lI', 'M222 104C180 104 150 88 122 88', '#3b82f6', [122, 88]) +
@@ -165,7 +165,7 @@
       K.show(s, 'dg-flt', st.flt ? 1 : 0);
       K.show(s, 'dg-wV2', st.zpdOff ? 0 : 1);
       K.flowOn(s, 'dg-fI', 'M64 57V112H50V132', st.io, t * 3); K.flowOn(s, 'dg-fV', 'M128 78V112H110V132', st.vo, t * 3);
-      K.flowOn(s, 'dg-tf', 'M100 232V210M130 210V220H210V73H200', st.trip, t * 4);
+      K.flowOn(s, 'dg-tf', 'M100 232V210M130 210 V220H210 V73H200', st.trip, t * 4);
       K.flowOn(s, 'dg-if', 'M222 104C180 104 150 88 122 88', st.inj, t * 4);
       reveal(s, 'dg-lI', st.lI || 0); reveal(s, 'dg-lV', st.lV || 0); reveal(s, 'dg-lT1', st.lT || 0); reveal(s, 'dg-lT2', st.lT || 0);
       flag(s, 'dg-f', st.f);
