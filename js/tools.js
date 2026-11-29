@@ -213,6 +213,11 @@
           '<p class="hint">道具はメーカーを特定しない一般的な形です。表示の数値・電圧・時間は例です。</p>' +
           '<a class="btn more-link" href="#howto-' + t.id + '">大きく開く・手順の一覧</a></section>';
       }
+      var ex = window.GK_ANIM ? Object.keys(window.GK_ANIM).filter(function (k) { return window.GK_ANIM[k].extra && window.GK_ANIM[k].tool === t.id; }) : [];
+      if (ex.length) html += '<section class="panel"><h2>詳しい結線と操作を動きで見る</h2><div class="item-list">' + ex.map(function (k) {
+        var a = window.GK_ANIM[k];
+        return '<a class="item-row" href="#howto-' + k + '"><span class="item-main"><span class="item-name">' + esc(a.short || a.title) + '</span><span class="item-sum">' + a.scenes.length + '場面</span></span></a>';
+      }).join('') + '</div></section>';
       var zk = window.GK_ZUKAN_TOOL ? window.GK_ZUKAN_TOOL(t.id) : [];
       if (zk.length) html += '<a class="zukan-banner" href="#zukan-' + zk[0].id + '"><b>しくみ図鑑</b><span>' + esc(zk[0].name) + 'のしくみを絵と動きで見る</span><span class="chev" aria-hidden="true">›</span></a>';
       html += '<section class="panel"><h2>何を測る</h2><p>' + esc(t.measures) + '</p></section>';

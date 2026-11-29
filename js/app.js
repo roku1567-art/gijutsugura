@@ -303,14 +303,14 @@ var GK_APP_VERSION = '1.5';
     }
 
     // 動きで見る（試験方法のページで、アニメがあるときだけ）
-    var FIG = !A && window.GK_FIG_FOR(it);
+    var FIG = window.GK_FIG_FOR(it);
     if (FIG && window.GK_FIGS[FIG]) {
       var fg = window.GK_FIGS[FIG];
-      add(section('motion', '動きで見る', fg.tabs.length + 'つ', '<p class="fig-sub">' + esc(fg.sub || '') + '</p><div id="item-fig">' + window.GK_FIG_PLAYER.html(fg) + '</div>', true));
+      add(section(A ? 'fig' : 'motion', A ? 'しくみを動きで見る' : '動きで見る', fg.tabs.length + 'つ', '<p class="fig-sub">' + esc(fg.sub || '') + '</p><div id="item-fig">' + window.GK_FIG_PLAYER.html(fg) + '</div>', true));
     }
     var motion = !A && !FIG && f.group === 'test' && it.motion && window.GK_MOTION && window.GK_MOTION[it.motion];
     if (A) {
-      add(section('motion', '動きで見る', null, '<div id="item-anim">' + window.GK_ANIM_PLAYER.html(A.anim, esc(A.anim.title) + 'のアニメ') + '</div>' +
+      add(section('motion', FIG ? '試験の結線と操作を動きで見る' : '動きで見る', null, '<div id="item-anim">' + window.GK_ANIM_PLAYER.html(A.anim, esc(A.anim.title) + 'のアニメ') + '</div>' +
         '<p class="hint">' + esc(A.anim.title) + '。手順書の「▶ 動きで見る」から、その場面に飛べます。表示の数値と電圧は例です。</p>', true));
     }
     if (motion) {
@@ -646,16 +646,25 @@ var GK_APP_VERSION = '1.5';
   }
   // ---- しくみ図鑑 ----
   // ---- 使い方を動きで見る（道具ごとのアニメの一覧と、大きく見るページ） ----
-  function howtoTools() { return window.GK_TOOLS.TOOLS.filter(function (t) { return window.GK_TOOLS.animKey(t); }); }
+  // 一覧の並び：道具ごとに本体のアニメ、続けて追加のアニメ（extra:true・tool が同じもの）
+  function howtoEntries() {
+    var out = [], A = window.GK_ANIM;
+    window.GK_TOOLS.TOOLS.forEach(function (t) {
+      var k = window.GK_TOOLS.animKey(t);
+      if (k) out.push({ id: t.id, key: k, tool: t, name: t.name, sub: t.full });
+      Object.keys(A).forEach(function (x) { if (A[x].extra && A[x].tool === t.id) out.push({ id: x, key: x, tool: t, name: A[x].short || A[x].title, sub: t.name + 'の詳しい使い方', extra: true }); });
+    });
+    return out;
+  }
   function renderHowtoList() {
-    var list = howtoTools();
+    var list = howtoEntries();
     view.innerHTML = crumbs([['ホーム', '#home'], ['使い方を動きで見る', '']]) +
       '<header class="page-head"><h1>使い方を動きで見る</h1><p class="page-note">道具の使い方を、動く絵で順に見ます。カードを押すと大きく開きます。</p></header>' +
       '<p class="sample-note">道具はメーカーを特定しない一般的な形です。表示の数値・電圧・時間は例です。本当の値と判定は、説明書と各項目で確かめてください。</p>' +
-      '<div class="howto-grid">' + list.map(function (t) {
-        var k = window.GK_TOOLS.animKey(t), a = window.GK_ANIM[k];
-        return '<a class="howto-card" href="#howto-' + t.id + '"><span class="howto-thumb" data-thumb="' + k + '" aria-hidden="true"></span>' +
-          '<span class="howto-body"><b>' + esc(t.name) + '</b><small>' + esc(t.full) + '・' + a.scenes.length + '場面</small>' +
+      '<div class="howto-grid">' + list.map(function (en) {
+        var k = en.key, a = window.GK_ANIM[k];
+        return '<a class="howto-card' + (en.extra ? ' extra' : '') + '" href="#howto-' + en.id + '"><span class="howto-thumb" data-thumb="' + k + '" aria-hidden="true"></span>' +
+          '<span class="howto-body"><b>' + esc(en.name) + '</b><small>' + esc(en.sub) + '・' + a.scenes.length + '場面</small>' +
           '<ol class="howto-steps">' + a.scenes.map(function (sc) { return '<li>' + esc(sc.title) + '</li>'; }).join('') + '</ol></span></a>';
       }).join('') + '</div>';
     // 小さい絵：代表の場面（3つ目）の最後の形
@@ -667,17 +676,21 @@ var GK_APP_VERSION = '1.5';
     });
   }
   function renderHowto(id) {
-    var list = howtoTools(), t = window.GK_TOOLS.find(id), i = list.indexOf(t);
+    var list = howtoEntries(), i = list.map(function (x) { return x.id; }).indexOf(id);
     if (i < 0) return renderMissing();
-    var a = window.GK_ANIM[window.GK_TOOLS.animKey(t)], prev = list[(i - 1 + list.length) % list.length], next = list[(i + 1) % list.length];
-    view.innerHTML = crumbs([['ホーム', '#home'], ['使い方を動きで見る', '#howto'], [t.name, '']]) +
+    var en = list[i], t = en.tool, a = window.GK_ANIM[en.key], prev = list[(i - 1 + list.length) % list.length], next = list[(i + 1) % list.length];
+    var more = list.filter(function (x) { return x.tool === t && x !== en; });
+    view.innerHTML = crumbs([['ホーム', '#home'], ['使い方を動きで見る', '#howto'], [en.name, '']]) +
       '<header class="page-head"><p class="page-kicker">使い方を動きで見る ・ ' + (i + 1) + ' / ' + list.length + '</p><h1>' + esc(a.title) + '</h1></header>' +
       (t.dc ? '<p class="sample-note warn-text">直流に使えるか（要確認）：' + esc(t.dc) + '</p>' : '') +
       '<section class="panel" data-sec="motion"><div id="howto-anim">' + window.GK_ANIM_PLAYER.html(a, esc(t.name) + 'の使い方のアニメ') + '</div>' +
-      '<p class="hint">道具はメーカーを特定しない一般的な形です。表示の数値・電圧・時間は例です。</p></section>' +
+      '<p class="hint">' + (a.extra ? '結線は分かりやすくした模型の図です。本物の端子の名前・配置は、機種の説明書と図面で確かめてください。数値はすべて例です。' : '道具はメーカーを特定しない一般的な形です。表示の数値・電圧・時間は例です。') + '</p></section>' +
       '<section class="panel"><h2>手順の一覧</h2><p class="muted">押すと、その場面から動きます。</p><ol class="howto-list">' + a.scenes.map(function (sc, j) {
         return '<li><button type="button" class="howto-go" data-anim-go="' + j + '"><span class="howto-no">' + (j + 1) + '</span><span><b>' + esc(sc.title) + '</b><small>' + esc(sc.text) + '</small></span></button></li>';
       }).join('') + '</ol></section>' +
+      (more.length ? '<section class="panel"><h2>' + esc(t.name) + 'の、ほかの動き</h2><div class="item-list">' + more.map(function (x) {
+        return '<a class="item-row" href="#howto-' + x.id + '"><span class="item-main"><span class="item-name">' + esc(x.name) + '</span><span class="item-sum">' + window.GK_ANIM[x.key].scenes.length + '場面</span></span></a>';
+      }).join('') + '</div></section>' : '') +
       '<a class="zukan-banner" href="#tool-' + t.id + '"><b>道具置き場</b><span>' + esc(t.name) + 'の安全の注意・使う項目・資料を見る</span><span class="chev" aria-hidden="true">›</span></a>' +
       '<nav class="howto-nav" aria-label="ほかの道具"><a class="btn" href="#howto-' + prev.id + '">‹ ' + esc(prev.name) + '</a><a class="btn" href="#howto">一覧</a><a class="btn" href="#howto-' + next.id + '">' + esc(next.name) + ' ›</a></nav>';
     mountAnim(document.getElementById('howto-anim'), a);
@@ -729,6 +742,10 @@ var GK_APP_VERSION = '1.5';
   var prevHash = '#home', curHash = '';
   function route() {
     var h = (location.hash || '').replace(/^#/, '');
+    var cur = '#' + (h || 'home');
+    navStack = navStack || [];
+    if (navStack.length > 1 && navStack[navStack.length - 2] === cur) navStack.pop(); else if (navStack[navStack.length - 1] !== cur) navStack.push(cur);
+    document.getElementById('back-btn').hidden = cur === '#home';
     if (editId) { flushEdit(); if (h !== 'item-' + editId) editId = null; }
     if (curHash && curHash.indexOf('#zukan-') !== 0 && curHash !== '#' + h) prevHash = curHash;
     curHash = '#' + h;
@@ -773,6 +790,13 @@ var GK_APP_VERSION = '1.5';
     window.scrollTo(0, 0);
   }
 
+  // 戻る：アプリの中で前に見たページへ。なければ一つ上（パンくずの最後のリンク）か、ホームへ
+  var navStack = [];
+  document.getElementById('back-btn').addEventListener('click', function () {
+    if (navStack.length > 1) { history.back(); return; }
+    var up = view.querySelectorAll('.crumbs a'), last = up.length ? up[up.length - 1].getAttribute('href') : '#home';
+    navStack = []; location.hash = last;
+  });
   function openMenu() { menu.hidden = false; document.getElementById('menu-btn').setAttribute('aria-expanded', 'true'); }
   function closeMenu() { menu.hidden = true; document.getElementById('menu-btn').setAttribute('aria-expanded', 'false'); }
 
