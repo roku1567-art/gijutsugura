@@ -11,7 +11,7 @@
 // ■ 識別番号（id）は一度決めたら変えない（#item-<id> のアドレスになり、SOLVIA からも開くため）。
 (function () {
   var KEY = 'gijutsugura.v1'; // 保存の名前は変えない（変えると今のデータが読めなくなる）
-  var SCHEMA = 6;
+  var SCHEMA = 7;
   var LISTS = ['shelves', 'fields', 'items', 'docs'];
   var memory = null;
   var persistent = true;
@@ -51,6 +51,8 @@
       });
     },
     // 4 → 5：場面（scenes：build 竣工 / annual 年次 / daily 日常 / trouble トラブル）。名前と分野から推測して付ける
+    // 6 → 7：ごみ箱（trash：{ item, at }。30日で消える）
+    6: function (d) { d.trash = d.trash || []; },
     // 5 → 6：この現場の設備（site）と、保存した計画（plans）
     5: function (d) {
       d.site = d.site || window.GK_SITE_DEFAULT();
@@ -157,6 +159,9 @@
         }
         migrate(data);
         syncSamples(data);
+        // ごみ箱：30日たった物を消す
+        var limit = Date.now() - 30 * 24 * 3600 * 1000;
+        data.trash = (data.trash || []).filter(function (t) { return new Date(t.at).getTime() > limit; });
         if (JSON.stringify(data) !== before) write(data);
       }
       memory = data;

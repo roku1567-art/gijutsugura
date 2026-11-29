@@ -185,6 +185,7 @@ var GK_APP_VERSION = '1.5';
     if (f.group === 'test' || f.id === 'relay') html += '<a class="zukan-banner" href="#zukan"><b>しくみ図鑑</b><span>メガ・接地抵抗計・クランプ・試験器などのしくみを、絵と動きで見る</span><span class="chev" aria-hidden="true">›</span></a>';
     if (list.some(function (x) { return x.freq; })) html += '<p class="hint">よく起きる度合いが「多い」項目から順に並べています。</p>';
     html += sceneBanner();
+    html += '<a class="btn more-link add-link" href="#add-' + f.id + '">＋ この分野に項目を追加</a>';
     if (!list.length && all.length) {
       html += '<div class="empty"><p>「' + window.GK_SCENE_NAME[curScene] + '」の場面の項目は、この分野にはありません（全部で' + all.length + '件）。</p></div>';
     } else if (!list.length) {
@@ -206,13 +207,34 @@ var GK_APP_VERSION = '1.5';
       '<div class="sec-body">' + body + '</div></details>';
   }
 
+  // ---- 書き直し（第2段階） ----
+  var editId = null, saveTimer = null;
+  function touch(it) { it.edited = true; it.updated = todayStr(); if (it.summary.length || it.steps.length) it.stub = false; }
+  function editorRoot() { return view.querySelector('[data-editor]'); }
+  function flushEdit() {
+    clearTimeout(saveTimer); saveTimer = null;
+    var it = editId && item(editId), root = editorRoot();
+    if (!it || !root) return;
+    window.GK_EDITOR.read(root, it); touch(it); window.GK_STORE.save(data);
+    var st = document.getElementById('ed-saved');
+    if (st) { var d = new Date(); st.textContent = '保存しました ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); st.classList.add('ok-text'); }
+  }
+  function renderEditor(it) {
+    var f = field(it.field), s = shelf(f.shelf);
+    var fl = [];
+    data.shelves.slice().sort(byOrder).forEach(function (sh) { fieldsOf(sh.id).forEach(function (x) { fl.push({ id: x.id, name: x.name, shelfName: sh.name }); }); });
+    view.innerHTML = crumbs([[s.name, '#shelf-' + s.id], [f.name, '#field-' + f.id], [it.name, '']]) +
+      '<header class="item-head"><h1>' + esc(it.name) + '</h1></header>' +
+      window.GK_EDITOR.html(it, { fields: fl, tools: window.GK_TOOLS.TOOLS.map(function (t) { return { id: t.id, name: t.name }; }) });
+  }
   function renderItem(id) {
     var it = item(id);
     if (!it) return renderMissing();
+    if (editId === id) return renderEditor(it);
     var f = field(it.field), s = shelf(f.shelf);
     var html = crumbs([[s.name, '#shelf-' + s.id], [f.name, '#field-' + f.id], [it.name, '']]);
     if (it.sample) html += '<p class="sample-banner" role="note"><b>見本・仮の内容</b>中身は確かめていない仮の文章です。現場で使う前に書き換えてください。</p>';
-    html += '<header class="item-head"><h1>' + esc(it.name) + '</h1>' +
+    html += '<header class="item-head"><div class="item-title"><h1>' + esc(it.name) + '</h1><button type="button" class="btn edit-btn" data-edit-start>✎ 書き直す</button></div>' +
       '<div class="meta">' + badge(it.status) + (it.internal ? '<span class="mark-internal">社内の記録</span>' : '') + '<span class="updated">最終更新 ' + fmtDate(it.updated) + '</span></div>' +
       '<div class="freq-pick scene-item" role="group" aria-label="場面"><span class="aliases-label">場面</span>' + window.GK_SCENES.map(function (x) {
         var on = (it.scenes || []).indexOf(x.id) >= 0;
@@ -476,12 +498,19 @@ var GK_APP_VERSION = '1.5';
     view.innerHTML = html;
     if (!lastQuery) { var inp = document.getElementById('search-q'); if (inp) inp.focus(); }
   }
-  function renderAdd() {
+  function renderAdd(pre) {
+    var opts = '';
+    data.shelves.slice().sort(byOrder).forEach(function (sh) {
+      opts += '<optgroup label="' + esc(sh.name) + '">' + fieldsOf(sh.id).map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === pre ? ' selected' : '') + '>' + esc(sh.name + ' → ' + x.name) + '</option>'; }).join('') + '</optgroup>';
+    });
     view.innerHTML = '<header class="page-head"><h1>追加</h1></header>' +
-      '<div class="add-grid">' +
-      '<button class="add-card" type="button" disabled><span class="add-plus">＋</span><span>項目を追加</span><small>まとめページを1つ作る</small></button>' +
-      '<button class="add-card" type="button" disabled><span class="add-plus">＋</span><span>資料を追加</span><small>PDF・写真を登録する</small></button>' +
-      '</div>' + later('どちらも第2段階で使えるようになります。');
+      '<section class="panel"><h2>項目を追加</h2><form class="add-form" data-add-item>' +
+      '<div class="ed-field"><label for="add-field">棚・分野</label><select id="add-field">' + opts + '</select></div>' +
+      '<div class="ed-field"><label for="add-name">項目の名前</label><input id="add-name" required placeholder="例：PCSの過温度での停止" autocomplete="off"></div>' +
+      '<div class="btn-row"><button type="submit" class="btn primary">作って書き直す</button></div>' +
+      '<p id="add-msg" class="warn-text" role="status"></p></form></section>' +
+      '<section class="panel"><h2>資料を追加</h2><p class="muted">PDF・写真の登録は、このあと作ります。</p></section>' +
+      '<section class="panel"><h2>まとめ集から入れる</h2><p class="muted">まとめ集（Markdown）を読み込むと、まとめて項目を作れます。</p><a class="btn more-link" href="#config">設定の「まとめ集を読み込む」へ</a></section>';
   }
   function renderConfig() {
     var persistent = window.GK_STORE.isPersistent();
@@ -509,6 +538,12 @@ var GK_APP_VERSION = '1.5';
       '<div id="import-preview" aria-live="polite"></div>' +
       (backup ? '<div class="btn-row"><button type="button" class="btn" data-import="undo">読み込む前に戻す（' + fmtDate(backup.at) + 'の控え）</button></div>' : '') +
       '</section>';
+    var tr = data.trash || [];
+    html += '<section class="panel" id="trash"><h2>ごみ箱（30日で消えます）</h2>' + (tr.length ? '<ul class="sheet-list">' + tr.map(function (t, i) {
+      var left = Math.max(0, 30 - Math.floor((Date.now() - new Date(t.at).getTime()) / 86400000));
+      return '<li class="trash-row"><span><b>' + esc(t.item.name) + '</b><small>消した日 ' + fmtDate(t.at) + '・あと' + left + '日</small></span>' +
+        '<span class="btn-row" id="tr-row-' + i + '"><button type="button" class="btn" data-trash-restore="' + i + '">戻す</button><button type="button" class="btn danger" data-trash-del="' + i + '">すぐ消す</button></span></li>';
+    }).join('') + '</ul>' : '<p class="muted">空です。</p>') + '</section>';
     var mb = window.GK_STORE.migrateBackup();
     if (mb) html += '<section class="panel"><h2>データの形を新しくする前の控え</h2><p class="muted">アプリの更新でデータの形を版' + mb.fromVersion + 'から新しくしたとき、前のデータを控えました（' + fmtDate(mb.at) + '）。困ったときだけ戻してください。</p>' +
       '<div class="btn-row" id="mig-row"><button type="button" class="btn" data-mig="ask">控えに戻す</button></div></section>';
@@ -656,6 +691,7 @@ var GK_APP_VERSION = '1.5';
   var prevHash = '#home', curHash = '';
   function route() {
     var h = (location.hash || '').replace(/^#/, '');
+    if (editId) { flushEdit(); if (h !== 'item-' + editId) editId = null; }
     if (curHash && curHash.indexOf('#zukan-') !== 0 && curHash !== '#' + h) prevHash = curHash;
     curHash = '#' + h;
     document.body.classList.toggle('immersive', /^zukan-./.test(h));
@@ -668,6 +704,7 @@ var GK_APP_VERSION = '1.5';
     if (!h || h === 'home') renderHome();
     else if (h === 'search') { renderSearch(); tab = 'search'; }
     else if (h === 'add') { renderAdd(); tab = 'add'; }
+    else if (/^add-/.test(h)) { renderAdd(h.slice(4)); tab = 'add'; }
     else if (h === 'config') { renderConfig(); tab = 'config'; }
     else if (h === 'tools') view.innerHTML = window.GK_TOOLS.listHtml(toolCtx(), curScene || 'all');
     else if (h === 'zukan') renderZukanList();
@@ -701,7 +738,14 @@ var GK_APP_VERSION = '1.5';
   document.getElementById('menu-btn').addEventListener('click', function () { menu.hidden ? openMenu() : closeMenu(); });
   menu.addEventListener('click', function (e) { if (e.target === menu || e.target.closest('a')) closeMenu(); });
 
+  function onEditInput(e) {
+    if (!editId || !e.target.closest('[data-editor]')) return;
+    var st = document.getElementById('ed-saved'); if (st) { st.textContent = '保存しています…'; st.classList.remove('ok-text'); }
+    clearTimeout(saveTimer); saveTimer = setTimeout(flushEdit, 500);
+  }
+  view.addEventListener('input', onEditInput);
   view.addEventListener('change', function (e) {
+    if (editId && e.target.closest('[data-editor]')) { onEditInput(e); return; }
     var pk = e.target.getAttribute('data-plan-check');
     if (pk) {
       var on = e.target.checked, m = pk.match(/^my:([^:]+):(.+)$/);
@@ -811,6 +855,19 @@ var GK_APP_VERSION = '1.5';
   });
 
   view.addEventListener('submit', function (e) {
+    var af = e.target.closest('[data-add-item]');
+    if (af) {
+      e.preventDefault();
+      var nm = document.getElementById('add-name').value.trim(), fid = document.getElementById('add-field').value;
+      if (!nm) { document.getElementById('add-msg').textContent = '項目の名前を入れてください。'; return; }
+      if (data.items.some(function (x) { return x.field === fid && x.name === nm; })) { document.getElementById('add-msg').textContent = 'この分野に同じ名前の項目があります。別の名前にしてください。'; return; }
+      var grp = (field(fid) || {}).group;
+      var nit = { id: 'u' + Date.now().toString(36), field: fid, name: nm, aliases: [], tools: [], safety: [], toolList: [], checks: [], summary: [], steps: [], values: [], valuesNote: '',
+        ai: [], cases: [], sources: [], memo: '', status: 'needs-check', updated: todayStr(), origin: 'user', edited: true, internal: false, freq: '', scenes: grp === 'trouble' ? ['trouble'] : [] };
+      data.items.push(nit); window.GK_STORE.save(data);
+      editId = nit.id; location.hash = '#item-' + nit.id;
+      return;
+    }
     var f = e.target.closest('[data-search]');
     if (!f) return;
     e.preventDefault();
@@ -840,6 +897,59 @@ var GK_APP_VERSION = '1.5';
       if (step === 'ask') document.getElementById('plan-del-row').innerHTML = '<span class="confirm-text">本当に消しますか？</span><button type="button" class="btn danger" data-plan-del="yes">消す</button><button type="button" class="btn" data-plan-del="no">やめる</button>';
       else if (step === 'yes') { data.plans = data.plans.filter(function (x) { return x.id !== pid; }); window.GK_STORE.save(data); location.hash = '#plan'; }
       else renderMyPlan(pid);
+      return;
+    }
+    if (e.target.closest('[data-edit-start]')) { editId = (location.hash || '').replace(/^#item-/, ''); route(); return; }
+    var ed = e.target.closest('[data-ed]');
+    if (ed && editId) {
+      var it = item(editId), act = ed.getAttribute('data-ed'), i = +ed.getAttribute('data-i'), root = editorRoot();
+      if (!it) return;
+      if (act === 'done') { flushEdit(); editId = null; route(); return; }
+      if (act === 'trash-ask') { document.getElementById('ed-trash-row').innerHTML = '<span class="confirm-text">ごみ箱に入れますか？</span><button type="button" class="btn danger" data-ed="trash-yes">入れる</button><button type="button" class="btn" data-ed="trash-no">やめる</button>'; return; }
+      if (act === 'trash-no') { document.getElementById('ed-trash-row').innerHTML = '<button type="button" class="btn danger" data-ed="trash-ask">ごみ箱に入れる</button>'; return; }
+      window.GK_EDITOR.read(root, it);
+      if (act === 'trash-yes') {
+        data.trash = data.trash || [];
+        data.trash.push({ item: it, at: new Date().toISOString() });
+        data.items = data.items.filter(function (x) { return x !== it; });
+        if (it.origin === 'sample' && data.removedSamples.indexOf(it.id) < 0) data.removedSamples.push(it.id); // 見本の更新で生き返らせない
+        var fid = it.field; editId = null; window.GK_STORE.save(data); location.hash = '#field-' + fid; return;
+      }
+      var focusSel = null;
+      if (act === 'step-add') { it.steps.push({ id: 'e' + Date.now().toString(36), text: '', caution: '', photo: null }); focusSel = '#ed-st' + (it.steps.length - 1); }
+      else if (act === 'step-up' && i > 0) { it.steps.splice(i - 1, 0, it.steps.splice(i, 1)[0]); focusSel = '[data-step-i="' + (i - 1) + '"] [data-ed="step-up"]'; }
+      else if (act === 'step-down' && i < it.steps.length - 1) { it.steps.splice(i + 1, 0, it.steps.splice(i, 1)[0]); focusSel = '[data-step-i="' + (i + 1) + '"] [data-ed="step-down"]'; }
+      else if (act === 'step-del') it.steps.splice(i, 1);
+      else if (act === 'val-add') { it.values.push({ name: '', value: '', unit: '', kind: '', kindNote: '', article: '', source: '', checkedOn: null }); focusSel = '[data-val-i="' + (it.values.length - 1) + '"] [data-vf="name"]'; }
+      else if (act === 'val-del') it.values.splice(i, 1);
+      else if (act === 'case-add') { it.cases.push({ what: '', cause: '', action: '', url: '', checkedOn: todayStr() }); focusSel = '[data-case-i="' + (it.cases.length - 1) + '"] [data-cf="what"]'; }
+      else if (act === 'case-del') it.cases.splice(i, 1);
+      else if (act === 'status') it.status = ed.getAttribute('data-v');
+      else if (act === 'tool') { var tv = ed.getAttribute('data-v'); it.tools = it.tools || []; var at2 = it.tools.indexOf(tv); if (at2 >= 0) it.tools.splice(at2, 1); else it.tools.push(tv); }
+      touch(it); window.GK_STORE.save(data);
+      var y = window.scrollY; renderEditor(it); window.scrollTo(0, y);
+      var st2 = document.getElementById('ed-saved'); if (st2) { st2.textContent = '保存しました'; st2.classList.add('ok-text'); }
+      if (focusSel) { var fe = view.querySelector(focusSel); if (fe) fe.focus(); }
+      return;
+    }
+    var trr = e.target.closest('[data-trash-restore]');
+    if (trr) {
+      var ti = +trr.getAttribute('data-trash-restore'), t = data.trash[ti];
+      if (t) {
+        if (data.items.some(function (x) { return x.id === t.item.id; })) t.item.id = t.item.id + '-r' + Date.now().toString(36);
+        if (!field(t.item.field)) t.item.field = data.fields[0].id; // 分野がなくなっていたら最初の分野へ
+        data.items.push(t.item); data.trash.splice(ti, 1);
+        data.removedSamples = (data.removedSamples || []).filter(function (x) { return x !== t.item.id; });
+        window.GK_STORE.save(data); location.hash = '#item-' + t.item.id;
+      }
+      return;
+    }
+    var trd = e.target.closest('[data-trash-del]');
+    if (trd) {
+      var di = trd.getAttribute('data-trash-del');
+      if (di === 'no') { renderConfig(); return; }
+      if (/:yes$/.test(di)) { data.trash.splice(parseInt(di, 10), 1); window.GK_STORE.save(data); renderConfig(); return; }
+      document.getElementById('tr-row-' + di).innerHTML = '<span class="confirm-text">もう戻せません。消しますか？</span><button type="button" class="btn danger" data-trash-del="' + di + ':yes">消す</button><button type="button" class="btn" data-trash-del="no">やめる</button>';
       return;
     }
     var mg = e.target.closest('[data-mig]');

@@ -760,3 +760,33 @@ body.immersive .fig-card { border: 0; padding: 0; background: transparent; }
 
 /* 絵の教材は自分の「学習用モデル」の1行を持つので、上の共通の1行は出さない */
 .fig:has(.fig-body .fig-banner) > .fig-banner { display: none; }
+
+/* ---- 書き直し（第2段階） ---- */
+.item-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.item-title h1 { margin: 0; }
+.edit-btn { flex: none; min-height: 44px; }
+.add-link { display: inline-flex; margin: 4px 0 12px; }
+.ed-bar { position: sticky; top: calc(var(--top) + var(--topbar-h, 62px)); z-index: 15; display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin: 0 -4px 12px; background: var(--bg-raise); border: 1px solid var(--gold); border-radius: 10px; }
+.ed-bar b { flex: none; font-size: 14px; }
+.ed-saved { flex: 1; min-width: 0; font-size: 13px; color: var(--ink-dim); }
+.ed-bar .btn { flex: none; min-height: 44px; }
+.ed-field { display: flex; flex-direction: column; gap: 4px; margin: 0 0 14px; }
+.ed-field > label, .ed-label { font-size: 14px; font-weight: 700; }
+.ed-field small { font-size: 12px; color: var(--ink-dim); }
+.ed input, .ed select, .ed textarea, .add-form input, .add-form select { width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; }
+.ed textarea { min-height: 64px; line-height: 1.5; resize: vertical; }
+.ed-rows { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ed-row { border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.ed-row > label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; }
+.ed-rowhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ed-move { display: flex; gap: 6px; }
+.ed-move .btn { min-width: 44px; min-height: 44px; padding: 0 10px; }
+.ed-sub { font-size: 13px; font-weight: 700; }
+.ed-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ed-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; min-width: 0; }
+.ed-grid .wide { grid-column: 1 / -1; }
+.ed-seg, .ed-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ed-seg .freq-btn, .ed-chips .freq-btn { min-height: 44px; }
+.trash-row { display: flex; flex-direction: column; gap: 6px; }
+.trash-row small { display: block; font-size: 12px; color: var(--ink-dim); }
+.trash-row + .trash-row { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
