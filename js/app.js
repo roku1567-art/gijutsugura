@@ -126,7 +126,8 @@ var GK_APP_VERSION = '1.5';
     }
     html += '<nav class="home-links" aria-label="道具と図鑑">' +
       '<a class="home-link" href="#tools">' + icon('toolbox') + '<span><b>道具置き場</b><small>測定器を場面で選ぶ</small></span></a>' +
-      '<a class="home-link" href="#zukan">' + icon('meter') + '<span><b>しくみ図鑑</b><small>電気の動きを絵で見る</small></span></a></nav>';
+      '<a class="home-link" href="#zukan">' + icon('meter') + '<span><b>しくみ図鑑</b><small>電気の動きを絵で見る</small></span></a>' +
+      '<a class="home-link wide" href="#howto">' + icon('tester') + '<span><b>使い方を動きで見る</b><small>道具ごとの使い方を、動く絵で順に（一覧）</small></span></a></nav>';
 
     html += '<section class="shelf-block">' +
       '<a class="shelf-head" href="#shelf-daily"><span class="shelf-name">' + esc(daily.name) + '</span>' +
@@ -644,6 +645,43 @@ var GK_APP_VERSION = '1.5';
     view.innerHTML = html;
   }
   // ---- しくみ図鑑 ----
+  // ---- 使い方を動きで見る（道具ごとのアニメの一覧と、大きく見るページ） ----
+  function howtoTools() { return window.GK_TOOLS.TOOLS.filter(function (t) { return window.GK_TOOLS.animKey(t); }); }
+  function renderHowtoList() {
+    var list = howtoTools();
+    view.innerHTML = crumbs([['ホーム', '#home'], ['使い方を動きで見る', '']]) +
+      '<header class="page-head"><h1>使い方を動きで見る</h1><p class="page-note">道具の使い方を、動く絵で順に見ます。カードを押すと大きく開きます。</p></header>' +
+      '<p class="sample-note">道具はメーカーを特定しない一般的な形です。表示の数値・電圧・時間は例です。本当の値と判定は、説明書と各項目で確かめてください。</p>' +
+      '<div class="howto-grid">' + list.map(function (t) {
+        var k = window.GK_TOOLS.animKey(t), a = window.GK_ANIM[k];
+        return '<a class="howto-card" href="#howto-' + t.id + '"><span class="howto-thumb" data-thumb="' + k + '" aria-hidden="true"></span>' +
+          '<span class="howto-body"><b>' + esc(t.name) + '</b><small>' + esc(t.full) + '・' + a.scenes.length + '場面</small>' +
+          '<ol class="howto-steps">' + a.scenes.map(function (sc) { return '<li>' + esc(sc.title) + '</li>'; }).join('') + '</ol></span></a>';
+      }).join('') + '</div>';
+    // 小さい絵：代表の場面（3つ目）の最後の形
+    view.querySelectorAll('[data-thumb]').forEach(function (el) {
+      var a = window.GK_ANIM[el.getAttribute('data-thumb')];
+      el.innerHTML = a.svg;
+      var svg = el.querySelector('svg');
+      try { if (a.setup) a.setup(svg); a.scenes[a.thumb != null ? a.thumb : Math.min(2, a.scenes.length - 1)].update(svg, 1); } catch (er) {}
+    });
+  }
+  function renderHowto(id) {
+    var list = howtoTools(), t = window.GK_TOOLS.find(id), i = list.indexOf(t);
+    if (i < 0) return renderMissing();
+    var a = window.GK_ANIM[window.GK_TOOLS.animKey(t)], prev = list[(i - 1 + list.length) % list.length], next = list[(i + 1) % list.length];
+    view.innerHTML = crumbs([['ホーム', '#home'], ['使い方を動きで見る', '#howto'], [t.name, '']]) +
+      '<header class="page-head"><p class="page-kicker">使い方を動きで見る ・ ' + (i + 1) + ' / ' + list.length + '</p><h1>' + esc(a.title) + '</h1></header>' +
+      (t.dc ? '<p class="sample-note warn-text">直流に使えるか（要確認）：' + esc(t.dc) + '</p>' : '') +
+      '<section class="panel" data-sec="motion"><div id="howto-anim">' + window.GK_ANIM_PLAYER.html(a, esc(t.name) + 'の使い方のアニメ') + '</div>' +
+      '<p class="hint">道具はメーカーを特定しない一般的な形です。表示の数値・電圧・時間は例です。</p></section>' +
+      '<section class="panel"><h2>手順の一覧</h2><p class="muted">押すと、その場面から動きます。</p><ol class="howto-list">' + a.scenes.map(function (sc, j) {
+        return '<li><button type="button" class="howto-go" data-anim-go="' + j + '"><span class="howto-no">' + (j + 1) + '</span><span><b>' + esc(sc.title) + '</b><small>' + esc(sc.text) + '</small></span></button></li>';
+      }).join('') + '</ol></section>' +
+      '<a class="zukan-banner" href="#tool-' + t.id + '"><b>道具置き場</b><span>' + esc(t.name) + 'の安全の注意・使う項目・資料を見る</span><span class="chev" aria-hidden="true">›</span></a>' +
+      '<nav class="howto-nav" aria-label="ほかの道具"><a class="btn" href="#howto-' + prev.id + '">‹ ' + esc(prev.name) + '</a><a class="btn" href="#howto">一覧</a><a class="btn" href="#howto-' + next.id + '">' + esc(next.name) + ' ›</a></nav>';
+    mountAnim(document.getElementById('howto-anim'), a);
+  }
   function renderZukanList() {
     view.innerHTML = crumbs([['ホーム', '#home'], ['しくみ図鑑', '']]) +
       '<header class="page-head"><h1>しくみ図鑑</h1><p class="page-note">目に見えない電気の動きを、絵と動きで見ます。つまみやボタンを触ってみてください。</p></header>' +
@@ -708,6 +746,7 @@ var GK_APP_VERSION = '1.5';
     else if (h === 'config') { renderConfig(); tab = 'config'; }
     else if (h === 'tools') view.innerHTML = window.GK_TOOLS.listHtml(toolCtx(), curScene || 'all');
     else if (h === 'zukan') renderZukanList();
+    else if (h === 'howto') renderHowtoList();
     else if (h === 'plan') renderPlan();
     else {
       var i = h.indexOf('-'), kind = h.slice(0, i), id = h.slice(i + 1);
@@ -717,12 +756,14 @@ var GK_APP_VERSION = '1.5';
       else if (kind === 'doc') renderDoc(id);
       else if (kind === 'tools') view.innerHTML = window.GK_TOOLS.listHtml(toolCtx(), id);
       else if (kind === 'zukan') renderZukan(id);
+      else if (kind === 'howto') renderHowto(id);
       else if (kind === 'scene') renderScene(id);
       else if (kind === 'myplan') renderMyPlan(id);
       else if (kind === 'tool' && window.GK_TOOLS.find(id)) {
         var tl = window.GK_TOOLS.find(id);
         view.innerHTML = window.GK_TOOLS.pageHtml(tl, toolCtx());
-        mountAnim(document.getElementById('tool-anim'), tl.anim && window.GK_ANIM[tl.anim]);
+        var tak = window.GK_TOOLS.animKey(tl);
+        mountAnim(document.getElementById('tool-anim'), tak && window.GK_ANIM[tak]);
       }
       else renderMissing();
     }

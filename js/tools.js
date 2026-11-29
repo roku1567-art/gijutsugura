@@ -163,8 +163,12 @@
   function basisTag(b) { return b === 'guess' ? '<span class="basis guess">推測</span>' : '<span class="basis doc">資料</span>'; }
   function inScene(t, sc) { return sc === 'all' || !!t.use[sc]; }
 
+  // 使い方のアニメ（js/anim-megger.js・anim-tools-*.js）。道具の id から探す
+  function animKey(t) { var k = t.anim || (t.id + '-use'); return window.GK_ANIM && window.GK_ANIM[k] ? k : null; }
+
   window.GK_TOOLS = {
     TOOLS: TOOLS,
+    animKey: animKey,
     SCENES: SCENES,
     main: function () { return TOOLS.filter(function (t) { return t.main; }); },
     find: function (id) { return TOOLS.filter(function (t) { return t.id === id; })[0]; },
@@ -179,6 +183,7 @@
         '<ul class="points">' + SUMMARY.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' +
         '<ul class="tool-cautions" style="margin-top:10px">' + SAFETY.map(function (s) { return '<li class="caution"><span class="caution-mark" aria-hidden="true">!</span>' + esc(s) + '</li>'; }).join('') + '</ul>' +
         '</div></details>' +
+        '<a class="zukan-banner" href="#howto"><b>使い方を動きで見る</b><span>道具ごとの使い方を、動く絵で順に見る（一覧）</span><span class="chev" aria-hidden="true">›</span></a>' +
         '<nav class="scene-tabs" aria-label="場面">' + tabs.map(function (s) {
           return '<a href="#tools-' + s.id + '"' + (s.id === scene ? ' aria-current="true"' : '') + '>' + esc(s.name) + '</a>';
         }).join('') + '</nav>';
@@ -202,9 +207,11 @@
       html += '<header class="page-head with-icon">' + icon(t.icon, 'eq big') + '<div><p class="page-kicker">' + esc(t.full) + ' ・ ' + esc(t.unit) + '</p><h1>' + esc(t.name) + '</h1></div></header>';
       html += '<p class="sample-note">道具の説明は仮の文章です。現場で確かめて書き換えてください。</p>';
       if (t.dc) html += '<section class="panel dc-panel"><h2>直流に使えるか <span class="basis guess">要確認</span></h2><p>' + esc(t.dc) + '</p></section>';
-      if (t.anim && window.GK_ANIM[t.anim]) {
-        html += '<section class="panel"><h2>使い方を動きで見る</h2><div id="tool-anim">' + window.GK_ANIM_PLAYER.html(window.GK_ANIM[t.anim], esc(t.name) + 'の使い方のアニメ') + '</div>' +
-          '<p class="hint">測定器はメーカーを特定しない一般的な形です。表示の数値と電圧は例です。</p></section>';
+      var ak = animKey(t);
+      if (ak) {
+        html += '<section class="panel"><h2>使い方を動きで見る</h2><div id="tool-anim">' + window.GK_ANIM_PLAYER.html(window.GK_ANIM[ak], esc(t.name) + 'の使い方のアニメ') + '</div>' +
+          '<p class="hint">道具はメーカーを特定しない一般的な形です。表示の数値・電圧・時間は例です。</p>' +
+          '<a class="btn more-link" href="#howto-' + t.id + '">大きく開く・手順の一覧</a></section>';
       }
       var zk = window.GK_ZUKAN_TOOL ? window.GK_ZUKAN_TOOL(t.id) : [];
       if (zk.length) html += '<a class="zukan-banner" href="#zukan-' + zk[0].id + '"><b>しくみ図鑑</b><span>' + esc(zk[0].name) + 'のしくみを絵と動きで見る</span><span class="chev" aria-hidden="true">›</span></a>';

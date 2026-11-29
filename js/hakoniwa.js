@@ -148,7 +148,8 @@
         (u ? '<h3 style="margin-top:10px">この場面での使い方</h3><p class="sheet-note" style="margin-top:0">' + esc(u[0]) + '</p>' : '') +
         (t.dc ? '<p class="sheet-note warn-text">直流に使えるか（要確認）：' + esc(t.dc) + '</p>' : '') +
         (t.cautions.length ? '<ul class="sheet-list">' + t.cautions.map(function (c) { return '<li><span class="sheet-off" style="border-style:solid;color:var(--warn)">' + esc(c) + '</span></li>'; }).join('') + '</ul>' : '') + '</section>' +
-        '<section class="sheet-sec"><a class="sheet-main" href="#tool-' + t.id + '">道具置き場で開く<span class="sheet-count">' + esc(t.full) + '</span></a></section>';
+        '<section class="sheet-sec">' + (window.GK_TOOLS.animKey(t) ? '<a class="sheet-main" href="#howto-' + t.id + '">使い方を動きで見る<span class="sheet-count">' + window.GK_ANIM[window.GK_TOOLS.animKey(t)].scenes.length + '場面</span></a>' : '') +
+        '<a class="sheet-main" href="#tool-' + t.id + '">道具置き場で開く<span class="sheet-count">' + esc(t.full) + '</span></a></section>';
     }
     if (e.fig) {
       var rel = ctx.items ? ctx.items().filter(function (it) { return (e.rel || []).indexOf(it.id) >= 0; }) : [];
