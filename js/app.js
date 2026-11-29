@@ -1,0 +1,937 @@
+// 技術蔵：画面の行き来と、まとめページの表示。
+var GK_APP_VERSION = '1.5';
+// 画面のアドレス：#home / #shelf-<棚> / #field-<分野> / #item-<項目> / #doc-<資料> / #search / #add / #config
+(function () {
+  var data = window.GK_STORE.load();
+  var ICON = window.GK_ICONS;
+  var GROUP_NAME = { trouble: '設備別のトラブル', test: '試験方法' };
+  var STATUS = {
+    checked: { label: '確認済み', cls: 'ok' },
+    'needs-check': { label: '要確認', cls: 'warn' }
+  };
+  var checks = {}; // 手順のチェック（画面を開いている間だけ覚える）
+  // いま選んでいる場面（竣工・年次・日常・トラブル。空＝すべて）。この端末に覚える
+  var SCENE_KEY = 'gijutsugura.scene';
+  var curScene = '';
+  try { curScene = localStorage.getItem(SCENE_KEY) || ''; } catch (e) {}
+  if (!window.GK_SCENE_NAME[curScene]) curScene = '';
+  function inScene(it) { return !curScene || (it.scenes || []).indexOf(curScene) >= 0; }
+  function sceneChips(it) {
+    return (it.scenes || []).map(function (x) { return '<span class="mark-scene s-' + x + '">' + window.GK_SCENE_NAME[x] + '</span>'; }).join('');
+  }
+  function scenePicker(label) {
+    return '<div class="scene-pick" role="group" aria-label="' + label + '">' +
+      [{ id: '', name: 'すべて' }].concat(window.GK_SCENES).map(function (x) {
+        var on = curScene === x.id;
+        return '<button type="button" class="scene-btn' + (x.id ? ' s-' + x.id : '') + (on ? ' on' : '') + '" data-scene-set="' + x.id + '" aria-pressed="' + on + '">' + x.name + '</button>';
+      }).join('') + '</div>';
+  }
+  // 箱庭に置く道具：場面の計画に出てくる道具のうち、決めた順で3つ
+  function hakoOpts() {
+    var site = data.site || window.GK_SITE_DEFAULT();
+    if (!curScene) return { site: site, tools: [] };
+    var plan = window.GK_PLAN_BUILD(curScene, site);
+    return { site: site, tools: (window.GK_PLAN_PROPS[curScene] || []).filter(function (t) { return plan.tools.indexOf(t) >= 0; }).slice(0, 3) };
+  }
+  function sceneBanner() {
+    if (!curScene) return '';
+    return '<p class="scene-banner"><span>「<b>' + window.GK_SCENE_NAME[curScene] + '</b>」の場面の項目だけを出しています</span><button type="button" class="btn" data-scene-set="">すべて出す</button></p>';
+  }
+
+  var view = document.getElementById('view');
+  var menu = document.getElementById('menu');
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function icon(key, cls) {
+    return '<svg class="' + (cls || 'eq') + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICON[key] || '') + '</svg>';
+  }
+  function byOrder(a, b) { return a.order - b.order; }
+  function shelf(id) { return data.shelves.filter(function (s) { return s.id === id; })[0]; }
+  function field(id) { return data.fields.filter(function (f) { return f.id === id; })[0]; }
+  function item(id) { return data.items.filter(function (i) { return i.id === id; })[0]; }
+  function doc(id) { return data.docs.filter(function (d) { return d.id === id; })[0]; }
+  function fieldsOf(shelfId, group) {
+    return data.fields.filter(function (f) { return f.shelf === shelfId && (!group || f.group === group); }).sort(byOrder);
+  }
+  var FREQ_ORDER = { high: 0, mid: 1, '': 2, low: 3 };
+  function itemsOf(fieldId) {
+    return data.items.filter(function (i) { return i.field === fieldId; }).map(function (it, n) { return { it: it, n: n }; })
+      .sort(function (a, b) { return (FREQ_ORDER[a.it.freq || ''] - FREQ_ORDER[b.it.freq || '']) || (a.n - b.n); })
+      .map(function (x) { return x.it; });
+  }
+  // 小さな印：社内の記録から作った項目／よく起きる度合い
+  function marks(it) {
+    return sceneChips(it) + (it.internal ? '<span class="mark-internal">社内の記録</span>' : '') +
+      (it.freq ? '<span class="mark-freq f-' + it.freq + '">' + window.GK_FREQ[it.freq] + '</span>' : '');
+  }
+  function itemCountOfShelf(shelfId) {
+    return fieldsOf(shelfId).reduce(function (n, f) { return n + itemsOf(f.id).length; }, 0);
+  }
+  function fmtDate(iso) {
+    if (!iso) return '—';
+    var p = iso.slice(0, 10).split('-');
+    return p[0] + '年' + Number(p[1]) + '月' + Number(p[2]) + '日';
+  }
+  function crumbs(list) {
+    return '<nav class="crumbs" aria-label="現在の場所">' + list.map(function (c, i) {
+      var last = i === list.length - 1;
+      return last ? '<span aria-current="page">' + esc(c[0]) + '</span>' : '<a href="' + c[1] + '">' + esc(c[0]) + '</a>';
+    }).join('<span class="sep" aria-hidden="true">›</span>') + '</nav>';
+  }
+  function badge(status) {
+    var s = STATUS[status] || STATUS['needs-check'];
+    return '<span class="badge ' + s.cls + '">' + s.label + '</span>';
+  }
+  // 外へのリンク・写真は http(s) と画像データだけ通す（読み込んだ文章に危ないアドレスが入っていても動かない）
+  function safeUrl(u, img) {
+    u = String(u || '').trim();
+    if (/^https?:\/\//i.test(u)) return u;
+    if (img && /^data:image\/(png|jpe?g|webp|gif);/i.test(u)) return u;
+    return '';
+  }
+  function later(text) {
+    return '<p class="later"><span class="later-tag">準備中</span>' + esc(text) + '</p>';
+  }
+
+  // ---- ホーム ----
+  function renderHome() {
+    var daily = shelf('daily'), general = shelf('general');
+    var dailyFields = fieldsOf('daily');
+    var html = '';
+    html += '<h1 class="sr-only">技術蔵 ホーム</h1>' + searchForm('home-q', '') +
+      '<section class="scene-home" aria-label="場面"><h2 class="scene-h">いまの場面</h2>' + scenePicker('いまの場面') +
+      (curScene ? '<p class="scene-note">' + esc(window.GK_SCENES.filter(function (x) { return x.id === curScene; })[0].note) + '</p>' : '') + '</section>' +
+      window.GK_HAKONIWA.sceneHtml(curScene, hakoOpts());
+    // 絵を探さなくても選べるように、設備を文字のボタンでも出す（暗い所・手袋・急ぐとき）
+    html += '<nav class="equip-list" aria-label="設備の一覧">' + window.GK_HAKONIWA.equipFor(curScene, hakoOpts()).map(function (e) {
+      return '<button type="button" class="equip-btn" data-equip-open="' + e.id + '">' + icon(e.icon) + '<span>' + esc(e.name) + '</span></button>';
+    }).join('') + '</nav>';
+    if (curScene) {
+      var pl = window.GK_PLAN_BUILD(curScene, data.site || window.GK_SITE_DEFAULT());
+      html += '<section class="scene-list"><h2 class="group-title">「' + window.GK_SCENE_NAME[curScene] + '」の流れ（' + pl.steps.length + '工程）</h2>' +
+        '<ol class="flow-mini">' + pl.steps.slice(0, 5).map(function (st) { return '<li>' + esc(st.title) + '</li>'; }).join('') + (pl.steps.length > 5 ? '<li class="more">ほか' + (pl.steps.length - 5) + '工程</li>' : '') + '</ol>' +
+        '<a class="btn primary more-link" href="#plan">この現場の計画を組み立てる（流れ・持ち物）</a></section>';
+      var sItems = data.items.filter(inScene).sort(function (a, b) { return (FREQ_ORDER[a.freq || ''] - FREQ_ORDER[b.freq || '']); });
+      html += '<section class="scene-list"><h2 class="group-title">「' + window.GK_SCENE_NAME[curScene] + '」で使う項目（' + sItems.length + '件）</h2>' +
+        (sItems.length ? '<div class="item-list">' + sItems.slice(0, 6).map(function (it) {
+          var f = field(it.field);
+          return '<a class="item-row" href="#item-' + it.id + '"><span class="item-main"><span class="item-name">' + esc(it.name) + '</span><span class="item-sum">' + esc(shelf(f.shelf).name + ' ・ ' + f.name) + '</span></span>' + badge(it.status) + '</a>';
+        }).join('') + '</div>' : '<p class="muted">まだありません。項目のページで場面の印を付けると、ここに出ます。</p>') +
+        (sItems.length > 6 ? '<a class="btn more-link" href="#scene-' + curScene + '">すべて見る（' + sItems.length + '件）</a>' : '') +
+        '<a class="btn more-link" href="#tools-' + curScene + '">「' + window.GK_SCENE_NAME[curScene] + '」の道具を見る</a></section>';
+    }
+    html += '<nav class="home-links" aria-label="道具と図鑑">' +
+      '<a class="home-link" href="#tools">' + icon('toolbox') + '<span><b>道具置き場</b><small>測定器を場面で選ぶ</small></span></a>' +
+      '<a class="home-link" href="#zukan">' + icon('meter') + '<span><b>しくみ図鑑</b><small>電気の動きを絵で見る</small></span></a></nav>';
+
+    html += '<section class="shelf-block">' +
+      '<a class="shelf-head" href="#shelf-daily"><span class="shelf-name">' + esc(daily.name) + '</span>' +
+      '<span class="role main">' + esc(daily.role) + '</span><span class="shelf-note">' + esc(daily.note) + '</span><span class="chev" aria-hidden="true">›</span></a>' +
+      '<div class="tiles">' + dailyFields.map(function (f) {
+        var n = itemsOf(f.id).length;
+        return '<a class="tile" href="#field-' + f.id + '">' + icon(f.icon) + '<span class="tile-name">' + esc(f.name) + '</span>' +
+          '<span class="tile-count">' + n + '</span></a>';
+      }).join('') + '</div></section>';
+
+    html += '<a class="shelf-head solo" href="#shelf-general"><span class="shelf-name">' + esc(general.name) + '</span>' +
+      '<span class="role">' + esc(general.role) + '</span><span class="shelf-note">' + esc(general.note) + '</span><span class="chev" aria-hidden="true">›</span></a>';
+
+    html += '<div class="stats">' +
+      '<a class="stat" href="#shelf-daily"><span class="stat-label">項目</span><span class="stat-num">' + data.items.length + '</span><span class="stat-unit">件</span></a>' +
+      '<a class="stat" href="#config"><span class="stat-label">資料</span><span class="stat-num">' + data.docs.length + '</span><span class="stat-unit">冊</span></a>' +
+      '</div>';
+    html += '<p class="foot">この端末に保存 ・ AI 未接続</p>';
+    view.innerHTML = html;
+    hako = window.GK_HAKONIWA.bind(view.querySelector('.hako'), {
+      shelf: shelf, field: field, fieldsOf: fieldsOf, itemsOf: itemsOf, badge: badge, items: function () { return data.items; },
+      docs: function () { return data.docs; }
+    });
+  }
+  var hako = null;
+
+  // ---- 棚（日常／一般） ----
+  function renderShelf(id) {
+    var s = shelf(id);
+    if (!s) return renderMissing();
+    var html = crumbs([['ホーム', '#home'], [s.name, '']]);
+    html += '<header class="page-head"><h1>' + esc(s.name) + '<span class="role' + (s.role === 'メイン' ? ' main' : '') + '">' + esc(s.role) + '</span></h1>' +
+      '<p class="page-note">' + esc(s.note) + '</p></header>';
+    html += sceneBanner();
+    ['trouble', 'test'].forEach(function (g) {
+      var list = fieldsOf(id, g);
+      if (!list.length) return;
+      html += '<h2 class="group-title">' + GROUP_NAME[g] + '</h2><div class="field-list">' + list.map(function (f) {
+        var n = itemsOf(f.id).filter(inScene).length;
+        return '<a class="field-row" href="#field-' + f.id + '">' + icon(f.icon) + '<span class="field-name">' + esc(f.name) + '</span>' +
+          '<span class="count' + (n ? '' : ' zero') + '">' + n + '件</span><span class="chev" aria-hidden="true">›</span></a>';
+      }).join('') + '</div>';
+    });
+    if (!itemCountOfShelf(id)) html += '<p class="empty-note">まだ項目はありません。項目の追加は第2段階でできるようになります。</p>';
+    view.innerHTML = html;
+  }
+
+  // ---- 項目一覧 ----
+  function renderField(id) {
+    var f = field(id);
+    if (!f) return renderMissing();
+    var s = shelf(f.shelf);
+    var all = itemsOf(id), list = all.filter(inScene);
+    var html = crumbs([['ホーム', '#home'], [s.name, '#shelf-' + s.id], [f.name, '']]);
+    html += '<header class="page-head with-icon">' + icon(f.icon, 'eq big') + '<div><p class="page-kicker">' + esc(s.name) + ' ・ ' + GROUP_NAME[f.group] + '</p><h1>' + esc(f.name) + '</h1></div></header>';
+    if (f.group === 'test' || f.id === 'relay') html += '<a class="zukan-banner" href="#zukan"><b>しくみ図鑑</b><span>メガ・接地抵抗計・クランプ・試験器などのしくみを、絵と動きで見る</span><span class="chev" aria-hidden="true">›</span></a>';
+    if (list.some(function (x) { return x.freq; })) html += '<p class="hint">よく起きる度合いが「多い」項目から順に並べています。</p>';
+    html += sceneBanner();
+    if (!list.length && all.length) {
+      html += '<div class="empty"><p>「' + window.GK_SCENE_NAME[curScene] + '」の場面の項目は、この分野にはありません（全部で' + all.length + '件）。</p></div>';
+    } else if (!list.length) {
+      html += '<div class="empty"><p>この分野にはまだ項目がありません。</p>' + later('「追加」から項目を作れるようになります（第2段階）。') + '</div>';
+    } else {
+      html += '<div class="item-list">' + list.map(function (it) {
+        return '<a class="item-row" href="#item-' + it.id + '"><span class="item-main"><span class="item-name">' + esc(it.name) + '</span>' +
+          '<span class="item-sum">' + esc(it.summary[0] || (it.stub ? '見出しだけ（中身はまだ）' : '')) + '</span>' +
+          '<span class="item-marks">' + marks(it) + '</span></span>' + badge(it.status) + '</a>';
+      }).join('') + '</div>';
+    }
+    view.innerHTML = html;
+  }
+
+  // ---- まとめページ ----
+  function section(key, title, count, body, open) {
+    return '<details class="sec" data-sec="' + key + '"' + (open ? ' open' : '') + '><summary><span class="sec-title">' + title + '</span>' +
+      (count != null ? '<span class="sec-count">' + count + '</span>' : '') + '<span class="sec-chev" aria-hidden="true"></span></summary>' +
+      '<div class="sec-body">' + body + '</div></details>';
+  }
+
+  function renderItem(id) {
+    var it = item(id);
+    if (!it) return renderMissing();
+    var f = field(it.field), s = shelf(f.shelf);
+    var html = crumbs([[s.name, '#shelf-' + s.id], [f.name, '#field-' + f.id], [it.name, '']]);
+    if (it.sample) html += '<p class="sample-banner" role="note"><b>見本・仮の内容</b>中身は確かめていない仮の文章です。現場で使う前に書き換えてください。</p>';
+    html += '<header class="item-head"><h1>' + esc(it.name) + '</h1>' +
+      '<div class="meta">' + badge(it.status) + (it.internal ? '<span class="mark-internal">社内の記録</span>' : '') + '<span class="updated">最終更新 ' + fmtDate(it.updated) + '</span></div>' +
+      '<div class="freq-pick scene-item" role="group" aria-label="場面"><span class="aliases-label">場面</span>' + window.GK_SCENES.map(function (x) {
+        var on = (it.scenes || []).indexOf(x.id) >= 0;
+        return '<button type="button" class="freq-btn s-' + x.id + (on ? ' on' : '') + '" data-item-scene="' + x.id + '" aria-pressed="' + on + '">' + x.name + '</button>';
+      }).join('') + '</div>' +
+      (f.group === 'trouble' && !it.testItem ? '<div class="freq-pick" role="group" aria-label="よく起きる度合い"><span class="aliases-label">よく起きる度合い</span>' +
+        [['high', '多い'], ['mid', 'ふつう'], ['low', '少ない'], ['', '未設定']].map(function (o) {
+          return '<button type="button" class="freq-btn' + ((it.freq || '') === o[0] ? ' on' : '') + '" data-freq="' + o[0] + '" aria-pressed="' + ((it.freq || '') === o[0]) + '">' + o[1] + '</button>';
+        }).join('') + '</div>' : '') +
+      (it.aliases.length ? '<p class="aliases"><span class="aliases-label">別名</span>' + it.aliases.map(function (a) { return '<span class="alias">' + esc(a) + '</span>'; }).join('') + '</p>' : '') +
+      (window.GK_ZUKAN_FOR(it).length ? '<p class="aliases"><span class="aliases-label">しくみ図鑑</span>' + zukanChips(window.GK_ZUKAN_FOR(it)) + '</p>' : '') +
+      ((it.tools || []).length ? '<p class="aliases"><span class="aliases-label">使う道具</span>' + it.tools.map(function (tid) {
+        var t = window.GK_TOOLS.find(tid);
+        return t ? '<a class="alias tool-link" href="#tool-' + tid + '">' + esc(t.name) + '</a>' : '';
+      }).join('') + '</p>' : '') +
+      '</header>';
+
+    // 並び：要点 → 安全の注意 → 道具・測定器 → 手順書 → 確かめるところ → 大事な数値 → 動きで見る → 過去事例 → AIアドバイス → 元資料 → メモ
+    // 中身が空の区切りは出さない
+    var shown = 0;
+    function add(part) { if (part) { html += part; shown += 1; } }
+    function list(arr) { return '<ul class="points">' + arr.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>'; }
+    var safety = it.safety || [], toolList = it.toolList || [], checksList = it.checks || [];
+
+    if (it.summary.length) add(section('summary', '要点', null, list(it.summary), true));
+
+    // 安全の注意：たたまずに、いつも開いた形で出す
+    if (safety.length) {
+      add('<section class="safety-box" aria-labelledby="safety-h"><h2 id="safety-h"><span class="caution-mark" aria-hidden="true">!</span>安全の注意</h2>' +
+        '<ul>' + safety.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></section>');
+    }
+
+    // 道具・測定器：道具置き場とつなぐ
+    var linked = (it.tools || []).map(function (tid) { return window.GK_TOOLS.find(tid); }).filter(Boolean);
+    if (linked.length || toolList.length) {
+      add(section('tools', '道具・測定器', linked.length + toolList.length,
+        (linked.length ? '<ul class="tool-links">' + linked.map(function (t) {
+          return '<li><a href="#tool-' + t.id + '">' + icon(t.icon) + '<span><b>' + esc(t.name) + '</b><small>' + esc(t.full) + '</small></span>' +
+            (t.dc ? '<span class="tool-dc"><b>直流</b>要確認</span>' : '') + '<span class="chev" aria-hidden="true">›</span></a></li>';
+        }).join('') + '</ul>' : '') +
+        (toolList.length ? '<div class="table-wrap"><table class="values"><thead><tr><th>道具</th><th>何に使うか</th><th>場面</th></tr></thead><tbody>' + toolList.map(function (t) {
+          return '<tr><td>' + esc(t.name) + '</td><td>' + esc(t.use) + '</td><td class="src">' + esc(t.scene || '') +
+            (t.basis ? '<span class="basis ' + (t.basis.indexOf('推測') >= 0 ? 'guess' : 'doc') + '">' + esc(t.basis) + '</span>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' : ''), true));
+    }
+
+    // 手順書
+    var A = window.GK_ANIM_FOR(it.id);
+    if (it.steps.length) add(section('steps', '手順書', it.steps.length, stepsHtml(it, A, 'chk-'), true));
+
+    // 確かめるところ
+    if (checksList.length) add(section('checks', '確かめるところ', checksList.length, list(checksList), true));
+
+    // 大事な数値
+    if (it.values.length) {
+      var table = '<div class="table-wrap"><table class="values"><thead><tr><th>項目</th><th>値</th><th>出どころ</th></tr></thead><tbody>' +
+        it.values.map(function (v) {
+          return '<tr><td>' + esc(v.name) + '</td><td class="num' + (String(v.value).length > 8 ? ' long' : '') + '"><b>' + esc(v.value) + '</b> <span class="unit">' + esc(v.unit) + '</span></td>' +
+            '<td class="src">' + (v.kind ? '<span class="kind' + (v.kind === '社内の記録' ? ' internal' : '') + '">' + esc(v.kind) + '</span>' + (v.kindNote ? '<small class="kind-note">（' + esc(v.kindNote) + '）</small>' : '') : '') + esc(v.source) + (v.article && String(v.source).indexOf(v.article) < 0 ? ' ' + esc(v.article) : '') +
+            (v.checkedOn ? '<span class="checked-on">確かめた日 ' + fmtDate(v.checkedOn) + '</span>' : '<span class="basis guess">要確認</span>') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        (it.valuesNote ? '<p class="caution"><span class="caution-mark" aria-hidden="true">!</span>' + esc(it.valuesNote) + '</p>' : '') +
+        '<p class="hint">「要確認」は、条文や資料でまだ確かめていない値です。</p>';
+      add(section('values', '大事な数値', it.values.length, table, true));
+    }
+
+    // 動きで見る（試験方法のページで、アニメがあるときだけ）
+    var FIG = !A && window.GK_FIG_FOR(it);
+    if (FIG && window.GK_FIGS[FIG]) {
+      var fg = window.GK_FIGS[FIG];
+      add(section('motion', '動きで見る', fg.tabs.length + 'つ', '<p class="fig-sub">' + esc(fg.sub || '') + '</p><div id="item-fig">' + window.GK_FIG_PLAYER.html(fg) + '</div>', true));
+    }
+    var motion = !A && !FIG && f.group === 'test' && it.motion && window.GK_MOTION && window.GK_MOTION[it.motion];
+    if (A) {
+      add(section('motion', '動きで見る', null, '<div id="item-anim">' + window.GK_ANIM_PLAYER.html(A.anim, esc(A.anim.title) + 'のアニメ') + '</div>' +
+        '<p class="hint">' + esc(A.anim.title) + '。手順書の「▶ 動きで見る」から、その場面に飛べます。表示の数値と電圧は例です。</p>', true));
+    }
+    if (motion) {
+      add(section('motion', '動きで見る', null,
+        '<div class="motion" id="motion">' +
+          '<div class="motion-stage"><canvas class="pixel" aria-label="' + esc(it.name) + 'のドット絵アニメ"></canvas></div>' +
+          '<p class="motion-cap" data-motion-cap aria-live="polite"></p>' +
+          '<div class="motion-ctrl"><button type="button" class="btn" data-motion="prev" aria-label="前の場面">◀ 前</button>' +
+          '<button type="button" class="btn play" data-motion="play">一時停止</button>' +
+          '<button type="button" class="btn" data-motion="next" aria-label="次の場面">次 ▶</button></div>' +
+          '<div class="motion-dots" data-motion-dots></div>' +
+          '<p class="hint">試作：見た目を決めるための1場面です。手順書のチェック欄はそのまま使えます。</p>' +
+        '</div>', true));
+    }
+
+    // 過去事例
+    if (it.cases.length) {
+      add(section('cases', '過去事例', it.cases.length, it.cases.map(function (c) {
+        return '<article class="case"><dl>' +
+          '<dt>起きたこと</dt><dd>' + esc(c.what) + '</dd>' +
+          (c.cause ? '<dt>原因</dt><dd>' + esc(c.cause) + '</dd>' : '') +
+          (c.action ? '<dt>対策</dt><dd>' + esc(c.action) + '</dd>' : '') +
+          '<dt>出どころ</dt><dd>' + (safeUrl(c.url) ? '<a href="' + esc(safeUrl(c.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(c.url) + '</a>' : (c.url ? esc(c.url) : '<span class="muted">なし</span>')) + '</dd>' +
+          '</dl>' + (c.checkedOn ? '<p class="when">調べた日 ' + fmtDate(c.checkedOn) + '</p>' : '') + '</article>';
+      }).join(''), false));
+    }
+
+    // AIアドバイス
+    if (it.ai.length) {
+      add(section('ai', 'AIアドバイス', it.ai.length, it.ai.map(function (a) {
+        return '<div class="qa"><p class="q">' + esc(a.q) + '</p><p class="a">' + esc(a.a) + '</p><p class="when">' + fmtDate(a.date) + '</p></div>';
+      }).join(''), false));
+    }
+
+    // 元資料（資料の記録につながっていれば開ける）
+    if (it.sources.length) {
+      add(section('sources', '元資料', it.sources.length, '<ul class="sources">' + it.sources.map(function (r) {
+        var d = r.doc && doc(r.doc);
+        var inner = '<span class="doc-kind">' + esc(d ? d.kind : '資料') + '</span><span class="doc-name">' + esc(d ? d.name : (r.text || '見つからない資料')) + '</span>' +
+          (r.pages ? '<span class="doc-page">' + esc(r.pages) + (/ページ|シート|^\d/.test(r.pages) && !/ページ|シート/.test(r.pages) ? 'ページ' : '') + '</span>' : '');
+        return '<li>' + (d ? '<a class="source" href="#doc-' + esc(d.id) + '">' + inner + '</a>' : '<span class="source">' + inner + '</span>') + '</li>';
+      }).join('') + '</ul>', false));
+    }
+
+    // メモ
+    if (it.memo) add(section('memo', 'メモ', null, '<p class="memo">' + esc(it.memo) + '</p>', false));
+
+    if (!shown) html += '<div class="empty"><p>まだ中身がありません（見出しだけの項目です）。</p>' + later('中身の書き込みは第2段階でできるようになります。まとめ集の読み込みでも入れられます（設定）。') + '</div>';
+    else html += '<p class="hint">中身のない区切りは表示していません。</p>';
+
+    html += '<p class="address">このページのアドレス：<code>#item-' + esc(it.id) + '</code></p>';
+    view.innerHTML = html;
+    mountMotion(it);
+    if (FIG) mountFig(document.getElementById('item-fig'), FIG, {
+      extra: { stepsTab: function (el) {
+        el.innerHTML = '<p class="fig-lead">まとめページの「手順書」と同じ中身です。チェックはどちらで付けても同じです。</p>' + stepsHtml(it, null, 'fchk-') +
+          (it.safety && it.safety.length ? '<div class="safety-box"><h2><span class="caution-mark" aria-hidden="true">!</span>安全のポイント</h2><ul>' + it.safety.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '');
+      } }
+    });
+    mountAnim(document.getElementById('item-anim'), A && A.anim, A && function (sceneIdx) {
+      var id = Object.keys(A.steps).filter(function (k) { return A.steps[k] === sceneIdx; })[0];
+      var n = id ? it.steps.map(function (x) { return x.id; }).indexOf(id) : -1;
+      return n < 0 ? '' : '手順' + (n + 1);
+    });
+  }
+  // 手順書（チェック欄つき）。同じ手順が2か所に出ても、チェックは同じものとして扱う（data-check が同じ）
+  function stepsHtml(it, A, idp) {
+    return '<ol class="steps">' + it.steps.map(function (st, i) {
+      var sceneNo = A && A.steps[st.id];
+      var key = it.id + ':' + st.id;
+      return '<li class="step' + (checks[key] ? ' done' : '') + '">' +
+        '<label class="step-check"><input type="checkbox" id="' + idp + esc(key.replace(':', '-')) + '" data-check="' + esc(key) + '"' + (checks[key] ? ' checked' : '') + '>' +
+        '<span class="step-no">' + (i + 1) + '</span></label>' +
+        '<div class="step-body"><p class="step-text">' + ((st.scenes || []).length ? st.scenes.map(function (x) { return '<span class="mark-scene s-' + x + '">' + window.GK_SCENE_NAME[x] + 'のみ</span> '; }).join('') : '') + esc(st.text) + '</p>' +
+        (st.caution ? '<p class="caution"><span class="caution-mark" aria-hidden="true">!</span>' + esc(st.caution) + '</p>' : '') +
+        (sceneNo != null ? '<button type="button" class="step-anim" data-anim-go="' + sceneNo + '">▶ 動きで見る</button>' : '') +
+        (safeUrl(st.photo, true) ? '<img class="step-photo" src="' + esc(safeUrl(st.photo, true)) + '" alt="手順' + (i + 1) + 'の写真">' : '<p class="photo-none">写真なし</p>') +
+        '</div></li>';
+    }).join('') + '</ol><p class="hint">チェックは画面を開いている間だけ残ります。並べ替えは第2段階で。</p>';
+  }
+  // 触って動かす図（js/figs.js）
+  var figPlayer = null;
+  function stopFig() { if (figPlayer) { figPlayer.destroy(); figPlayer = null; } }
+  function mountFig(box, figKey, opts) {
+    stopFig();
+    if (!box || !window.GK_FIGS[figKey]) return;
+    figPlayer = window.GK_FIG_PLAYER.mount(box.querySelector('[data-fig-root]'), window.GK_FIGS[figKey], opts || {});
+  }
+  function zukanChips(list) {
+    return list.map(function (z) { return '<a class="alias tool-link zukan-link" href="#zukan-' + z.id + '">' + esc(z.name) + '</a>'; }).join('');
+  }
+  var animPlayer = null;
+  function stopAnim() { if (animPlayer) { animPlayer.destroy(); animPlayer = null; } }
+  function mountAnim(box, anim, stepLabel) {
+    stopAnim();
+    if (!box || !anim) return;
+    animPlayer = window.GK_ANIM_PLAYER.mount(box.querySelector('[data-anim-root]'), anim, { stepLabel: stepLabel });
+  }
+
+  var player = null;
+  function stopMotion() { if (player) { player.destroy(); player = null; } }
+  function mountMotion(it) {
+    var root = document.getElementById('motion');
+    if (!root) return;
+    var sec = root.closest('details');
+    var start = function () {
+      stopMotion();
+      if (!sec.open) return;
+      player = window.GK_PLAYER.mount(root, window.GK_MOTION[it.motion], {
+        stepLabel: function (stepId) {
+          var n = it.steps.map(function (x) { return x.id; }).indexOf(stepId);
+          return n < 0 ? '' : '手順' + (n + 1);
+        }
+      });
+    };
+    sec.addEventListener('toggle', start);
+    start();
+  }
+
+  // ---- 資料 ----
+  function renderDoc(id) {
+    var d = doc(id);
+    if (!d) return renderMissing();
+    var used = data.items.filter(function (it) { return it.sources.some(function (r) { return r.doc === id; }); });
+    var html = crumbs([['ホーム', '#home'], ['資料', '#config'], [d.name, '']]);
+    html += '<header class="page-head"><p class="page-kicker">資料 ・ ' + esc(d.kind) + '</p><h1>' + esc(d.name) + '</h1>' +
+      '<p class="page-note">登録日 ' + fmtDate(d.added) + '</p></header>';
+    html += '<div class="doc-viewer">' + (d.file ? '' : '<p>ファイル本体はまだ登録されていません。</p>' + later('PDF・写真の登録と、ここで開く機能は第2段階で作ります。')) + '</div>';
+    if (used.length) {
+      html += '<h2 class="group-title">この資料を使っている項目</h2><div class="item-list">' + used.map(function (it) {
+        var r = it.sources.filter(function (x) { return x.doc === id; })[0];
+        return '<a class="item-row" href="#item-' + it.id + '"><span class="item-main"><span class="item-name">' + esc(it.name) + '</span><span class="item-sum">' + esc(r.pages) + 'ページ</span></span></a>';
+      }).join('') + '</div>';
+    }
+    view.innerHTML = html;
+  }
+
+  // ---- 検索・追加・設定（第2段階で中身を作る） ----
+  // 検索：項目名・別名・まとめの中身・道具。ひらがな／カタカナ、全角／半角、大文字／小文字の違いは同じに見る
+  var lastQuery = '';
+  function norm(t) {
+    return String(t || '').normalize('NFKC').toLowerCase().replace(/[\u30a1-\u30f6]/g, function (c) {
+      return String.fromCharCode(c.charCodeAt(0) - 0x60);
+    }).replace(/\s+/g, '');
+  }
+  function searchForm(id, q) {
+    return '<form class="search" role="search" data-search>' +
+      '<label class="sr-only" for="' + id + '">項目・道具を探す</label>' +
+      '<input id="' + id + '" type="search" enterkeyhint="search" autocomplete="off" placeholder="探す（例：パワコン、メガ、漏電）" value="' + esc(q) + '">' +
+      '<button type="submit" class="search-go" aria-label="探す"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="m15.2 15.2 5 5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>' +
+      '</form>';
+  }
+  function searchAll(q) {
+    var n = norm(q);
+    if (!n) return [];
+    var out = [];
+    data.items.forEach(function (it) {
+      var head = norm([it.name].concat(it.aliases).join(' '));
+      var body = norm([].concat(it.summary,
+        it.steps.map(function (x) { return x.text + x.caution; }),
+        it.values.map(function (v) { return v.name + v.value + v.source; }),
+        it.cases.map(function (c) { return c.what + c.cause + c.action; }), it.memo).join(' '));
+      if (head.indexOf(n) >= 0) out.push({ score: 2, it: it });
+      else if (body.indexOf(n) >= 0) out.push({ score: 1, it: it });
+    });
+    window.GK_TOOLS.TOOLS.forEach(function (t) {
+      if (norm(t.name + t.full + t.measures).indexOf(n) >= 0) out.push({ score: 1.5, tool: t });
+    });
+    return out.sort(function (a, b) { return b.score - a.score; });
+  }
+  function renderSearch() {
+    var res = searchAll(lastQuery);
+    var html = '<header class="page-head"><h1>検索</h1></header>' + searchForm('search-q', lastQuery);
+    if (!lastQuery) {
+      html += '<p class="muted">項目名・別名・まとめの中身・道具から探します。ひらがなでもカタカナでも見つかります。</p>';
+    } else if (!res.length) {
+      html += '<div class="empty"><p>「' + esc(lastQuery) + '」は見つかりませんでした。</p><p class="muted">別の言い方（例：パワコン → PCS）でも試してください。</p></div>';
+    } else {
+      html += '<p class="muted">' + res.length + '件</p><div class="item-list">' + res.map(function (r) {
+        if (r.tool) return '<a class="item-row" href="#tool-' + r.tool.id + '"><span class="item-main"><span class="item-name">' + esc(r.tool.name) + '</span><span class="item-sum">道具 ・ ' + esc(r.tool.full) + '</span></span></a>';
+        var f = field(r.it.field);
+        return '<a class="item-row" href="#item-' + r.it.id + '"><span class="item-main"><span class="item-name">' + esc(r.it.name) + '</span><span class="item-sum">' + esc(shelf(f.shelf).name + ' ・ ' + f.name) + '</span>' +
+          '<span class="item-marks">' + marks(r.it) + '</span></span>' + badge(r.it.status) + '</a>';
+      }).join('') + '</div>';
+    }
+    view.innerHTML = html;
+    if (!lastQuery) { var inp = document.getElementById('search-q'); if (inp) inp.focus(); }
+  }
+  function renderAdd() {
+    view.innerHTML = '<header class="page-head"><h1>追加</h1></header>' +
+      '<div class="add-grid">' +
+      '<button class="add-card" type="button" disabled><span class="add-plus">＋</span><span>項目を追加</span><small>まとめページを1つ作る</small></button>' +
+      '<button class="add-card" type="button" disabled><span class="add-plus">＋</span><span>資料を追加</span><small>PDF・写真を登録する</small></button>' +
+      '</div>' + later('どちらも第2段階で使えるようになります。');
+  }
+  function renderConfig() {
+    var persistent = window.GK_STORE.isPersistent();
+    var html = '<header class="page-head"><h1>設定</h1></header>';
+    html += '<section class="panel"><h2>保存</h2><dl class="kv">' +
+      '<dt>保存場所</dt><dd>' + (persistent ? 'この端末（電波がなくても見られます）' : '<span class="warn-text">この端末に保存できません。画面を閉じると消えます。</span>') + '</dd>' +
+      '<dt>項目</dt><dd>' + data.items.length + '件</dd>' +
+      '<dt>資料</dt><dd>' + data.docs.length + '冊</dd>' +
+      '<dt>最後に保存</dt><dd>' + (data.savedAt ? fmtDate(data.savedAt) : '—') + '</dd>' +
+      '<dt>消さない設定</dt><dd id="persist-state">確かめています…</dd>' +
+      '</dl><div class="btn-row"><button type="button" class="btn" data-persist>消さないよう、もう一度頼む</button></div>' +
+      '<p class="muted small">「許可」されていないと、空き容量が少ないときなどにブラウザが消すことがあります。iPhoneでは、ホーム画面に置いて使うと許可されやすくなります。</p></section>';
+    html += '<section class="panel"><h2>資料の一覧</h2><ul class="sources">' + data.docs.map(function (d) {
+      return '<li><a class="source" href="#doc-' + d.id + '"><span class="doc-kind">' + esc(d.kind) + '</span><span class="doc-name">' + esc(d.name) + '</span></a></li>';
+    }).join('') + '</ul></section>';
+    // まとめ集の読み込み（この端末の中だけに入る）
+    var backup = readBackup();
+    html += '<section class="panel" id="import-panel"><h2>まとめ集を読み込む</h2>' +
+      '<p>まとめ集（「## 日常 → 通信 → 項目名」の形の文章）を、項目に変えて入れます。入るのは<b>この端末の中だけ</b>です。</p>' +
+      '<div class="btn-row"><label class="btn file-btn" for="import-file">ファイルを選ぶ</label>' +
+      '<input class="sr-only" type="file" id="import-file" accept=".md,.txt,.markdown,text/plain,text/markdown"></div>' +
+      '<details class="paste"><summary>文章を貼り付けて読み込む</summary>' +
+      '<label class="sr-only" for="import-text">まとめ集の文章</label><textarea id="import-text" rows="6" placeholder="ここにまとめ集を貼り付け"></textarea>' +
+      '<div class="btn-row"><button type="button" class="btn" data-import="read">読み取る</button></div></details>' +
+      '<div id="import-preview" aria-live="polite"></div>' +
+      (backup ? '<div class="btn-row"><button type="button" class="btn" data-import="undo">読み込む前に戻す（' + fmtDate(backup.at) + 'の控え）</button></div>' : '') +
+      '</section>';
+    var mb = window.GK_STORE.migrateBackup();
+    if (mb) html += '<section class="panel"><h2>データの形を新しくする前の控え</h2><p class="muted">アプリの更新でデータの形を版' + mb.fromVersion + 'から新しくしたとき、前のデータを控えました（' + fmtDate(mb.at) + '）。困ったときだけ戻してください。</p>' +
+      '<div class="btn-row" id="mig-row"><button type="button" class="btn" data-mig="ask">控えに戻す</button></div></section>';
+    html += '<section class="panel"><h2>書き出す（控えを取る）</h2><p class="muted">全体を1つのファイルにします。会社の情報（現場名・型番など）も全部入るので、保存先に気をつけてください（人と共有する場所に置かない）。</p>' +
+      '<div class="btn-row" id="export-row"><button type="button" class="btn" data-export>書き出す</button></div>' +
+      later('書き出したファイルを読み込んで元に戻す機能は、このあと作ります。') + '</section>';
+    html += '<section class="panel"><h2>見本データに戻す</h2><p class="muted">この端末の内容を消して、最初の見本2件に戻します。</p>' +
+      '<div class="btn-row" id="reset-row"><button type="button" class="btn danger" data-reset="ask">見本データに戻す</button></div></section>';
+    html += '<p class="foot">技術蔵 版 ' + GK_APP_VERSION + ' ・ データの形 ' + data.version + ' ・ 見本 ' + data.seedVersion + '</p>';
+    view.innerHTML = html;
+    showPersist(window.GK_STORE.persistState());
+  }
+  var PERSIST_TEXT = {
+    granted: '<span class="ok-text">許可されています</span>',
+    denied: '<span class="warn-text">許可されていません</span>',
+    unsupported: '<span class="warn-text">このブラウザは対応していません</span>'
+  };
+  function showPersist(promise) {
+    promise.then(function (st) { var el = document.getElementById('persist-state'); if (el) el.innerHTML = PERSIST_TEXT[st]; });
+  }
+  // ---- 計画づくり ----
+  var planChecks = {}; // 保存していない計画のチェック（画面を開いている間だけ）
+  function planStepHtml(st, i, checked, key) {
+    var links = [];
+    (st.tools || []).forEach(function (tid) { var t = window.GK_TOOLS.find(tid); if (t) links.push('<a class="alias tool-link" href="#tool-' + tid + '">' + esc(t.name) + '</a>'); });
+    data.items.filter(function (it) { return (st.items || []).indexOf(it.id) >= 0 || (st.names || []).some(function (n) { return it.name.indexOf(n) === 0; }); })
+      .forEach(function (it) { links.push('<a class="alias zukan-link" href="#item-' + it.id + '">' + esc(it.name) + '</a>'); });
+    return '<li class="step' + (checked ? ' done' : '') + '">' +
+      '<label class="step-check"><input type="checkbox" data-plan-check="' + esc(key) + '"' + (checked ? ' checked' : '') + '><span class="step-no">' + (i + 1) + '</span></label>' +
+      '<div class="step-body"><p class="step-text"><b>' + esc(st.title) + '</b><br>' + esc(st.detail) + '</p>' +
+      (st.caution ? '<p class="caution"><span class="caution-mark" aria-hidden="true">!</span>' + esc(st.caution) + '</p>' : '') +
+      (links.length ? '<p class="aliases">' + links.join('') + '</p>' : '') + '</div></li>';
+  }
+  function packHtml(tools, checks, prefix) {
+    return '<div class="pack">' + tools.map(function (tid) {
+      var t = window.GK_TOOLS.find(tid); if (!t) return '';
+      var key = prefix + 'tool:' + tid, on = !!checks[key];
+      return '<label class="pack-item' + (on ? ' on' : '') + '"><input type="checkbox" data-plan-check="' + esc(key) + '"' + (on ? ' checked' : '') + '>' + icon(t.icon) + '<span>' + esc(t.name) + '</span></label>';
+    }).join('') + '</div>';
+  }
+  function renderPlan() {
+    var site = data.site || (data.site = window.GK_SITE_DEFAULT());
+    var html = crumbs([['ホーム', '#home'], ['計画づくり', '']]) +
+      '<header class="page-head"><h1>計画づくり</h1><p class="page-note">場面とこの現場の設備を選ぶと、作業の流れと持ち物ができます。</p></header>' +
+      '<section class="panel"><h2>1. 場面</h2>' + scenePicker('計画の場面') + '</section>' +
+      '<section class="panel"><h2>2. この現場の設備</h2><div class="site-pick">' + window.GK_SITE_EQUIP.map(function (e) {
+        var on = !!site[e.id];
+        return '<button type="button" class="site-btn' + (on ? ' on' : '') + '" data-site-eq="' + e.id + '" aria-pressed="' + on + '">' + icon(e.icon) + '<span>' + esc(e.name) + '</span></button>';
+      }).join('') + '</div><p class="hint">基本はパネルなしの低圧の蓄電所です。選んだ設備は、箱庭に置く道具と押せる設備にも使います（今の箱庭の絵にはパネルが描かれていますが、パネルなしのときは押せません）。</p></section>';
+    if (!curScene) {
+      html += '<div class="empty"><p>場面（竣工・年次・日常・トラブル）を選んでください。</p></div>';
+    } else {
+      var pl = window.GK_PLAN_BUILD(curScene, site), nm = window.GK_SCENE_NAME[curScene];
+      html += '<section class="panel"><h2>3. 「' + nm + '」の流れ（' + pl.steps.length + '工程）</h2><ol class="steps">' +
+        pl.steps.map(function (st, i) { var k = curScene + ':' + st.id; return planStepHtml(st, i, planChecks[k], k); }).join('') + '</ol>' +
+        '<p class="hint">流れは一般的な見本です（要確認）。保安規程や現場の決まりに合わせて直してください。</p></section>' +
+        '<section class="panel"><h2>4. 持ち物（' + pl.tools.length + '点）</h2>' + packHtml(pl.tools, planChecks, curScene + ':') + '</section>' +
+        '<div class="btn-row"><button type="button" class="btn primary" data-plan-save>この計画を保存する</button></div>';
+    }
+    var saved = (data.plans || []).slice().reverse();
+    if (saved.length) {
+      html += '<section class="panel"><h2>保存した計画</h2><div class="item-list">' + saved.map(function (pp) {
+        var n = pp.steps.filter(function (st) { return pp.checks[st.id]; }).length;
+        return '<a class="item-row" href="#myplan-' + pp.id + '"><span class="item-main"><span class="item-name">' + esc(pp.title) + '</span><span class="item-sum">' + n + ' / ' + pp.steps.length + ' 工程すみ</span></span><span class="mark-scene s-' + pp.scene + '">' + window.GK_SCENE_NAME[pp.scene] + '</span></a>';
+      }).join('') + '</div></section>';
+    }
+    view.innerHTML = html;
+  }
+  function renderMyPlan(id) {
+    var pp = (data.plans || []).filter(function (x) { return x.id === id; })[0];
+    if (!pp) return renderMissing();
+    var n = pp.steps.filter(function (st) { return pp.checks[st.id]; }).length;
+    view.innerHTML = crumbs([['ホーム', '#home'], ['計画づくり', '#plan'], [pp.title, '']]) +
+      '<header class="page-head"><p class="page-kicker">保存した計画 ・ ' + window.GK_SCENE_NAME[pp.scene] + '</p><h1>' + esc(pp.title) + '</h1>' +
+      '<p class="page-note">設備：' + esc(window.GK_SITE_EQUIP.filter(function (e) { return pp.site[e.id]; }).map(function (e) { return e.name; }).join('・')) + '</p></header>' +
+      '<p class="plan-progress"><b>' + n + ' / ' + pp.steps.length + '</b> 工程すみ（チェックはこの端末に保存されます）</p>' +
+      '<section class="panel"><h2>流れ</h2><ol class="steps">' + pp.steps.map(function (st, i) { return planStepHtml(st, i, pp.checks[st.id], 'my:' + pp.id + ':' + st.id); }).join('') + '</ol></section>' +
+      '<section class="panel"><h2>持ち物</h2>' + packHtml(pp.tools, pp.checks, 'my:' + pp.id + ':') + '</section>' +
+      '<div class="btn-row" id="plan-del-row"><button type="button" class="btn danger" data-plan-del="ask">この計画を消す</button></div>';
+  }
+  // ---- 場面ごとの一覧 ----
+  function renderScene(id) {
+    var sc = window.GK_SCENES.filter(function (x) { return x.id === id; })[0];
+    if (!sc) return renderMissing();
+    var items = data.items.filter(function (it) { return (it.scenes || []).indexOf(id) >= 0; });
+    var html = crumbs([['ホーム', '#home'], [sc.name, '']]) + '<header class="page-head"><p class="page-kicker">場面</p><h1>' + esc(sc.name) + '</h1><p class="page-note">' + esc(sc.note) + '</p></header>';
+    data.shelves.slice().sort(byOrder).forEach(function (sh) {
+      fieldsOf(sh.id).forEach(function (f) {
+        var li = itemsOf(f.id).filter(function (it) { return items.indexOf(it) >= 0; });
+        if (!li.length) return;
+        html += '<h2 class="group-title">' + esc(sh.name + ' ・ ' + f.name) + '</h2><div class="item-list">' + li.map(function (it) {
+          return '<a class="item-row" href="#item-' + it.id + '"><span class="item-main"><span class="item-name">' + esc(it.name) + '</span><span class="item-marks">' + marks(it) + '</span></span>' + badge(it.status) + '</a>';
+        }).join('') + '</div>';
+      });
+    });
+    if (!items.length) html += '<div class="empty"><p>まだありません。項目のページで場面の印を付けると、ここに出ます。</p></div>';
+    html += '<a class="btn more-link" href="#tools-' + id + '">「' + esc(sc.name) + '」の道具を見る</a>';
+    view.innerHTML = html;
+  }
+  // ---- しくみ図鑑 ----
+  function renderZukanList() {
+    view.innerHTML = crumbs([['ホーム', '#home'], ['しくみ図鑑', '']]) +
+      '<header class="page-head"><h1>しくみ図鑑</h1><p class="page-note">目に見えない電気の動きを、絵と動きで見ます。つまみやボタンを触ってみてください。</p></header>' +
+      '<div class="zukan-grid">' + window.GK_ZUKAN.map(function (z) {
+        return '<a class="zukan-card" href="#zukan-' + z.id + '"><b>' + esc(z.name) + '</b><span>' + esc(z.desc) + '</span></a>';
+      }).join('') + '</div>' +
+      '<p class="hint">図の数値は、しくみを見せるための見本です。本物の基準値は、各項目の「大事な数値」で確かめてください。</p>';
+  }
+  function renderZukan(id) {
+    var z = window.GK_ZUKAN.filter(function (x) { return x.id === id; })[0];
+    if (!z) return renderMissing();
+    // 画面いっぱいで見せる（上の帯と下のメニューを隠す）。閉じると開く前の画面へ
+    view.innerHTML = '<header class="zk-head"><p class="page-kicker">しくみ図鑑</p><h1 id="zukan-h">' + esc(z.name) + '</h1>' +
+      '<button type="button" class="icon-btn zk-close" data-zukan-close aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></header>' +
+      '<div id="zukan-fig" class="fig-card">' + window.GK_FIG_PLAYER.html(window.GK_FIGS.zukan, id) + '</div>' +
+      '<div id="zukan-rel"></div>' +
+      '<div class="sheet-foot"><button type="button" class="btn" data-zukan-close>閉じる</button></div>';
+    function rel(zz) {
+      var items = data.items.filter(function (it) { return window.GK_ZUKAN_FOR(it).indexOf(zz) >= 0; });
+      var tl = window.GK_TOOLS.TOOLS.filter(function (t) { return (zz.tools || []).indexOf(t.id) >= 0; });
+      document.getElementById('zukan-rel').innerHTML = (items.length || tl.length) ? '<section class="panel"><h2>つながっている項目・道具</h2><div class="item-list">' +
+        items.map(function (it) { return '<a class="item-row" href="#item-' + it.id + '"><span class="item-main"><span class="item-name">' + esc(it.name) + '</span></span>' + badge(it.status) + '</a>'; }).join('') +
+        tl.map(function (t) { return '<a class="item-row" href="#tool-' + t.id + '"><span class="item-main"><span class="item-name">' + esc(t.name) + '</span><span class="item-sum">道具 ・ ' + esc(t.full) + '</span></span></a>'; }).join('') +
+        '</div></section>' : '';
+    }
+    rel(z);
+    mountFig(document.getElementById('zukan-fig'), 'zukan', {
+      start: id,
+      onTab: function (tid) {
+        var zz = window.GK_ZUKAN.filter(function (x) { return x.id === tid; })[0];
+        document.getElementById('zukan-h').textContent = zz.name;
+        rel(zz);
+        if (location.hash !== '#zukan-' + tid) { try { history.replaceState(null, '', '#zukan-' + tid); } catch (e) {} }
+      }
+    });
+  }
+  function toolCtx() {
+    return { items: function () { return data.items; }, docs: function () { return data.docs; }, badge: badge, crumbs: crumbs };
+  }
+  function renderMissing() {
+    view.innerHTML = '<div class="empty"><p>このページは見つかりませんでした。</p><p><a href="#home">ホームへ戻る</a></p></div>';
+  }
+
+  // ---- 画面の切り替え ----
+  var prevHash = '#home', curHash = '';
+  function route() {
+    var h = (location.hash || '').replace(/^#/, '');
+    if (curHash && curHash.indexOf('#zukan-') !== 0 && curHash !== '#' + h) prevHash = curHash;
+    curHash = '#' + h;
+    document.body.classList.toggle('immersive', /^zukan-./.test(h));
+    var tab = 'book';
+    closeMenu();
+    stopMotion();
+    stopAnim();
+    stopFig();
+    if (hako) { hako.close(); hako = null; }
+    if (!h || h === 'home') renderHome();
+    else if (h === 'search') { renderSearch(); tab = 'search'; }
+    else if (h === 'add') { renderAdd(); tab = 'add'; }
+    else if (h === 'config') { renderConfig(); tab = 'config'; }
+    else if (h === 'tools') view.innerHTML = window.GK_TOOLS.listHtml(toolCtx(), curScene || 'all');
+    else if (h === 'zukan') renderZukanList();
+    else if (h === 'plan') renderPlan();
+    else {
+      var i = h.indexOf('-'), kind = h.slice(0, i), id = h.slice(i + 1);
+      if (kind === 'shelf') renderShelf(id);
+      else if (kind === 'field') renderField(id);
+      else if (kind === 'item') renderItem(id);
+      else if (kind === 'doc') renderDoc(id);
+      else if (kind === 'tools') view.innerHTML = window.GK_TOOLS.listHtml(toolCtx(), id);
+      else if (kind === 'zukan') renderZukan(id);
+      else if (kind === 'scene') renderScene(id);
+      else if (kind === 'myplan') renderMyPlan(id);
+      else if (kind === 'tool' && window.GK_TOOLS.find(id)) {
+        var tl = window.GK_TOOLS.find(id);
+        view.innerHTML = window.GK_TOOLS.pageHtml(tl, toolCtx());
+        mountAnim(document.getElementById('tool-anim'), tl.anim && window.GK_ANIM[tl.anim]);
+      }
+      else renderMissing();
+    }
+    document.querySelectorAll('.tabbar a').forEach(function (a) {
+      if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    window.scrollTo(0, 0);
+  }
+
+  function openMenu() { menu.hidden = false; document.getElementById('menu-btn').setAttribute('aria-expanded', 'true'); }
+  function closeMenu() { menu.hidden = true; document.getElementById('menu-btn').setAttribute('aria-expanded', 'false'); }
+
+  document.getElementById('menu-btn').addEventListener('click', function () { menu.hidden ? openMenu() : closeMenu(); });
+  menu.addEventListener('click', function (e) { if (e.target === menu || e.target.closest('a')) closeMenu(); });
+
+  view.addEventListener('change', function (e) {
+    var pk = e.target.getAttribute('data-plan-check');
+    if (pk) {
+      var on = e.target.checked, m = pk.match(/^my:([^:]+):(.+)$/);
+      if (m) { // 保存した計画：この端末に残す
+        var pp = (data.plans || []).filter(function (x) { return x.id === m[1]; })[0];
+        if (pp) { pp.checks[m[2]] = on; window.GK_STORE.save(data); }
+        if (!/^tool:/.test(m[2])) { var pr = view.querySelector('.plan-progress b'); if (pr && pp) pr.textContent = pp.steps.filter(function (st) { return pp.checks[st.id]; }).length + ' / ' + pp.steps.length; }
+      } else planChecks[pk] = on;
+      var row = e.target.closest('.step, .pack-item'); if (row) row.classList.toggle(row.classList.contains('step') ? 'done' : 'on', on);
+      return;
+    }
+    var key = e.target.getAttribute('data-check');
+    if (!key) return;
+    checks[key] = e.target.checked;
+    view.querySelectorAll('[data-check]').forEach(function (b) {
+      if (b.getAttribute('data-check') !== key) return;
+      b.checked = e.target.checked; b.closest('.step').classList.toggle('done', e.target.checked);
+    });
+  });
+  // ---- まとめ集の読み込み ----
+  var BACKUP_KEY = 'gijutsugura.before-import';
+  var pending = null;
+  function readBackup() {
+    try { var b = localStorage.getItem(BACKUP_KEY); return b ? JSON.parse(b) : null; } catch (e) { return null; }
+  }
+  function todayStr() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function previewImport(text) {
+    var box = document.getElementById('import-preview');
+    var parsed = window.GK_IMPORT.parse(text);
+    var pl = window.GK_IMPORT.plan(data, parsed);
+    if (!pl.create.length && !pl.merge.length && !pl.conflict.length) {
+      pending = null;
+      box.innerHTML = '<p class="warn-text">読み取れる項目がありませんでした。「## 日常 → 分野 → 項目名」の形か確かめてください。</p>';
+      return;
+    }
+    pending = { parsed: parsed, plan: pl };
+    function names(list) { return '<ul class="import-list">' + list.map(function (e) { return '<li>' + esc(e.path.shelf + ' → ' + e.path.field + ' → ' + e.path.name) + '</li>'; }).join('') + '</ul>'; }
+    box.innerHTML = '<div class="import-box"><h3>読み込む前の確認</h3>' +
+      '<dl class="kv"><dt>新しい項目</dt><dd>' + pl.create.length + '件' + (pl.create.some(function (e) { return e.internal; }) ? '（社内の記録を含む）' : '') + '</dd><dt>足す項目</dt><dd>' + pl.merge.length + '件（今ある項目に足す）</dd><dt>新しい資料</dt><dd>' + pl.docs.length + '件（ファイルは未登録・未整理）</dd></dl>' +
+      (pl.create.length ? '<details><summary>新しい項目を見る</summary>' + names(pl.create) + '</details>' : '') +
+      (pl.merge.length ? '<details><summary>足す項目を見る</summary>' + names(pl.merge) + '</details>' : '') +
+      (pl.conflict.length ? '<div class="conflicts"><h4>同じ設備に同じ名前の項目があります（' + pl.conflict.length + '件）</h4><p class="muted">上書きはしません。それぞれ選んでください。</p>' +
+        pl.conflict.map(function (e, i) {
+          var nm = 'cf-' + i;
+          return '<fieldset class="conflict"><legend>' + esc(e.path.field + ' → ' + e.path.name) + '</legend>' +
+            [['skip', '読み込まない'], ['add', '今の項目に足す（重なる中身は入れない）'], ['new', '別の項目として入れる']].map(function (o) {
+              return '<label><input type="radio" name="' + nm + '" value="' + o[0] + '" data-conflict="' + i + '"' + (o[0] === 'skip' ? ' checked' : '') + '> ' + o[1] + '</label>';
+            }).join('') + '</fieldset>';
+        }).join('') + '</div>' : '') +
+      (pl.unknown.length ? '<p class="warn-text">分野が分からない項目は「未整理」に入れます：' + esc(pl.unknown.join('、')) + '</p>' : '') +
+      (pl.skipped.length ? '<p class="muted">読み飛ばした見出し：' + esc(pl.skipped.join('、')) + '</p>' : '') +
+      '<p class="muted">入れた項目はすべて「要確認」になります。読み込む前の状態は控えとして残し、あとで戻せます。</p>' +
+      '<div class="btn-row"><button type="button" class="btn primary" data-import="apply">読み込む</button><button type="button" class="btn" data-import="cancel">やめる</button></div></div>';
+  }
+  view.addEventListener('change', function (e) {
+    if (e.target.id !== 'import-file' || !e.target.files[0]) return;
+    var fr = new FileReader();
+    fr.onload = function () { previewImport(String(fr.result)); };
+    fr.readAsText(e.target.files[0]);
+  });
+  view.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-import]');
+    if (b) {
+      var a = b.getAttribute('data-import');
+      if (a === 'read') previewImport(document.getElementById('import-text').value);
+      else if (a === 'cancel') { pending = null; document.getElementById('import-preview').innerHTML = ''; }
+      else if (a === 'apply' && pending) {
+        try { localStorage.setItem(BACKUP_KEY, JSON.stringify({ at: new Date().toISOString(), data: data })); } catch (err) {}
+        document.querySelectorAll('[data-conflict]:checked').forEach(function (rb) { pending.plan.conflict[Number(rb.getAttribute('data-conflict'))].choice = rb.value; });
+        var cf = pending.plan.conflict;
+        var nNew = pending.plan.create.length + cf.filter(function (e) { return e.choice === 'new'; }).length;
+        var nAdd = pending.plan.merge.length + cf.filter(function (e) { return e.choice === 'add'; }).length;
+        var touched = pending.plan.create.concat(pending.plan.merge, cf.filter(function (e) { return e.choice === 'add'; })).map(function (x) { return x.path.name; });
+        window.GK_IMPORT.apply(data, pending.parsed, pending.plan, todayStr());
+        window.GK_STORE.save(data);
+        pending = null;
+        renderConfig();
+        document.getElementById('import-preview').innerHTML = '<div class="import-box done"><p class="ok-text"><b>読み込みました</b>：新しい項目' + nNew + '件・足した項目' + nAdd + '件</p>' +
+          '<ul class="import-list">' + touched.concat(cf.filter(function (e) { return e.choice === 'new'; }).map(function (e) { return e.path.name; })).map(function (nm) {
+            var it = data.items.filter(function (x) { return x.name === nm; })[0];
+            return it ? '<li><a href="#item-' + it.id + '">' + esc(nm) + '</a></li>' : '';
+          }).join('') + '</ul></div>';
+      } else if (a === 'undo') {
+        var bk = readBackup();
+        if (bk) { data = bk.data; window.GK_STORE.save(data); try { localStorage.removeItem(BACKUP_KEY); } catch (err) {} renderConfig(); }
+      }
+      return;
+    }
+    var ex = e.target.closest('[data-export]');
+    if (ex && ex.getAttribute('data-export') !== 'yes') {
+      var nIn = data.items.filter(function (x) { return x.internal; }).length;
+      if (nIn) {
+        document.getElementById('export-row').innerHTML = '<p class="warn-text export-warn"><b>会社の情報を含みます</b>：社内の記録から作った項目が' + nIn + '件あります。書き出したファイルは、人と共有する場所や個人のクラウドに置かないでください。</p>' +
+          '<button type="button" class="btn primary" data-export="yes">わかったので書き出す</button><button type="button" class="btn" data-export-cancel>やめる</button>';
+        return;
+      }
+    }
+    if (e.target.closest('[data-export-cancel]')) { renderConfig(); return; }
+    if (ex) {
+      var out = Object.assign({ _注意: 'このファイルには、技術蔵のデータがすべて入っています（社内の記録・現場名・型番などの会社の情報を含むことがあります）。人と共有する場所や個人のクラウドに置かないでください。' }, data);
+      var blob = new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob), link = document.createElement('a');
+      link.href = url; link.download = 'gijutsugura-' + todayStr() + '.json';
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    }
+  });
+
+  view.addEventListener('submit', function (e) {
+    var f = e.target.closest('[data-search]');
+    if (!f) return;
+    e.preventDefault();
+    lastQuery = f.querySelector('input').value.trim();
+    if (location.hash === '#search') renderSearch(); else location.hash = '#search';
+  });
+  view.addEventListener('click', function (e) {
+    if (e.target.closest('[data-zukan-close]')) { location.hash = prevHash && prevHash.indexOf('#zukan-') !== 0 ? prevHash : '#zukan'; return; }
+    var se = e.target.closest('[data-site-eq]');
+    if (se) {
+      data.site = data.site || window.GK_SITE_DEFAULT();
+      var k = se.getAttribute('data-site-eq'); data.site[k] = !data.site[k]; window.GK_STORE.save(data);
+      var yy = window.scrollY; route(); window.scrollTo(0, yy); return;
+    }
+    if (e.target.closest('[data-plan-save]') && curScene) {
+      var pl = window.GK_PLAN_BUILD(curScene, data.site), id = 'p' + Date.now().toString(36), checks = {};
+      pl.steps.forEach(function (st) { if (planChecks[curScene + ':' + st.id]) checks[st.id] = true; });
+      pl.tools.forEach(function (t) { if (planChecks[curScene + ':tool:' + t]) checks['tool:' + t] = true; });
+      data.plans = data.plans || [];
+      data.plans.push({ id: id, scene: curScene, title: window.GK_SCENE_NAME[curScene] + 'の計画 ' + todayStr(), date: todayStr(),
+        site: JSON.parse(JSON.stringify(data.site)), steps: JSON.parse(JSON.stringify(pl.steps)), tools: pl.tools.slice(), checks: checks });
+      window.GK_STORE.save(data); location.hash = '#myplan-' + id; return;
+    }
+    var pd = e.target.closest('[data-plan-del]');
+    if (pd) {
+      var step = pd.getAttribute('data-plan-del'), pid = (location.hash || '').replace(/^#myplan-/, '');
+      if (step === 'ask') document.getElementById('plan-del-row').innerHTML = '<span class="confirm-text">本当に消しますか？</span><button type="button" class="btn danger" data-plan-del="yes">消す</button><button type="button" class="btn" data-plan-del="no">やめる</button>';
+      else if (step === 'yes') { data.plans = data.plans.filter(function (x) { return x.id !== pid; }); window.GK_STORE.save(data); location.hash = '#plan'; }
+      else renderMyPlan(pid);
+      return;
+    }
+    var mg = e.target.closest('[data-mig]');
+    if (mg) {
+      var ms = mg.getAttribute('data-mig');
+      if (ms === 'ask') document.getElementById('mig-row').innerHTML = '<span class="confirm-text">今のデータを捨てて、控えに戻しますか？</span><button type="button" class="btn danger" data-mig="yes">戻す</button><button type="button" class="btn" data-mig="no">やめる</button>';
+      else if (ms === 'yes') { if (window.GK_STORE.restoreMigrateBackup()) { location.reload(); } }
+      else renderConfig();
+      return;
+    }
+    var ss = e.target.closest('[data-scene-set]');
+    if (ss) {
+      curScene = ss.getAttribute('data-scene-set');
+      try { if (curScene) localStorage.setItem(SCENE_KEY, curScene); else localStorage.removeItem(SCENE_KEY); } catch (err) {}
+      var y = window.scrollY; route(); window.scrollTo(0, y);
+      return;
+    }
+    var isb = e.target.closest('[data-item-scene]');
+    if (isb) {
+      var cit = item((location.hash || '').replace(/^#item-/, ''));
+      if (cit) {
+        var sid = isb.getAttribute('data-item-scene'); cit.scenes = cit.scenes || [];
+        var at = cit.scenes.indexOf(sid);
+        if (at >= 0) cit.scenes.splice(at, 1); else cit.scenes.push(sid);
+        cit.scenes.sort(function (a, b) { return ['build', 'annual', 'daily', 'trouble'].indexOf(a) - ['build', 'annual', 'daily', 'trouble'].indexOf(b); });
+        cit.edited = true; cit.updated = todayStr(); window.GK_STORE.save(data);
+        var on = at < 0; isb.classList.toggle('on', on); isb.setAttribute('aria-pressed', on);
+        var note = document.getElementById('save-note'); if (note) note.remove();
+        isb.parentNode.insertAdjacentHTML('beforeend', '<span id="save-note" class="ok-text small-note" role="status">保存しました</span>');
+      }
+      return;
+    }
+    var fb = e.target.closest('[data-freq]');
+    if (fb) {
+      var cur = item((location.hash || '').replace(/^#item-/, ''));
+      if (cur) {
+        cur.freq = fb.getAttribute('data-freq'); cur.edited = true; cur.updated = todayStr();
+        window.GK_STORE.save(data);
+        document.querySelectorAll('[data-freq]').forEach(function (b) { var on = b === fb; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+        var bar = document.getElementById('save-note'); if (bar) bar.remove();
+        fb.parentNode.insertAdjacentHTML('beforeend', '<span id="save-note" class="ok-text small-note" role="status">保存しました</span>');
+      }
+      return;
+    }
+    var ab = e.target.closest('[data-anim-go]');
+    if (ab && animPlayer) {
+      var sec = document.querySelector('[data-sec="motion"]');
+      if (sec) { sec.open = true; sec.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+      animPlayer.goTo(Number(ab.getAttribute('data-anim-go')));
+      return;
+    }
+    var eb = e.target.closest('[data-equip-open]');
+    if (eb && hako) { hako.openById(eb.getAttribute('data-equip-open'), eb); return; }
+    if (e.target.closest('[data-persist]')) { showPersist(window.GK_STORE.requestPersist()); return; }
+    var b = e.target.closest('[data-reset]');
+    if (!b) return;
+    var row = document.getElementById('reset-row');
+    var step = b.getAttribute('data-reset');
+    if (step === 'ask') {
+      row.innerHTML = '<span class="confirm-text">本当に戻しますか？</span><button type="button" class="btn danger" data-reset="yes">戻す</button><button type="button" class="btn" data-reset="no">やめる</button>';
+    } else if (step === 'yes') {
+      data = window.GK_STORE.reset(); checks = {}; renderConfig();
+      document.getElementById('reset-row').insertAdjacentHTML('beforeend', '<span class="done-text">見本データに戻しました</span>');
+    } else renderConfig();
+  });
+
+  var mts = document.getElementById('menu-tool-scenes');
+  if (mts) mts.textContent = window.GK_TOOLS.SCENES.map(function (x) { return x.name; }).join('・');
+  window.addEventListener('hashchange', route);
+  route();
+
+  // 電波がなくても開けるように（対応しているブラウザだけ）
+  // 新しい版が届いたら知らせる（古い画面が残り続けないように）
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    try {
+      navigator.serviceWorker.register('sw.js', { scope: './' }).then(function (reg) {
+        reg.addEventListener('updatefound', function () {
+          var w = reg.installing;
+          if (!w) return;
+          w.addEventListener('statechange', function () {
+            if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate();
+          });
+        });
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  function showUpdate() {
+    var bar = document.getElementById('update-bar');
+    if (!bar) return;
+    bar.hidden = false;
+    bar.querySelector('button').onclick = function () { location.reload(); };
+  }
+  // ブラウザに「消さないで」と頼む（初回）
+  window.GK_STORE.requestPersist();
+})();

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>技術蔵</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1e4434">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="技術蔵">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#home" aria-label="技術蔵 ホームへ">
+    <svg class="logo" viewBox="0 0 48 40" aria-hidden="true"><path d="M24 9C18 5 10 4.5 3 6v27c7-1.5 15-1 21 3 6-4 14-4.5 21-3V6c-7-1.5-15-1-21 3Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M24 9v27" stroke="currentColor" stroke-width="2.2"/><path d="M27 3 17.5 21h6.5L20 34l11-17h-6.5L28 3Z" fill="currentColor" style="stroke:var(--head)" stroke-width="1.6" stroke-linejoin="round"/></svg>
+    <span class="brand-name">技術蔵</span>
+  </a>
+  <a class="icon-btn" href="#search" aria-label="検索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="m15.5 15.5 5.5 5.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></a>
+  <button class="icon-btn" id="menu-btn" type="button" aria-label="メニュー" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+</header>
+
+<div class="menu" id="menu" hidden>
+  <nav class="menu-sheet" aria-label="メニュー">
+    <a href="#home">ホーム</a>
+    <a href="#shelf-daily">日常 <small>自社の低圧の蓄電所（パネルなし）</small></a>
+    <a href="#shelf-general">一般 <small>キュービクルのある高圧の現場</small></a>
+    <a href="#tools">道具置き場 <small id="menu-tool-scenes">場面ごとに選べる</small></a>
+    <a href="#plan">計画づくり <small>場面と設備から、流れと持ち物を作る</small></a>
+    <a href="#zukan">しくみ図鑑 <small>電気の動きを絵と動きで見る</small></a>
+    <a href="#config">設定</a>
+  </nav>
+</div>
+
+<main id="view" class="view" tabindex="-1"></main>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+  <div class="sheet-panel"><div class="sheet-body"></div></div>
+</div>
+
+<div class="update-bar" id="update-bar" role="status" hidden>
+  <span>新しい版があります</span><button type="button" class="btn">読み込み直す</button>
+</div>
+
+<nav class="tabbar" aria-label="下部メニュー">
+  <a href="#home" data-tab="book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C9.5 4.8 6 4.4 2.5 5v13.5c3.5-.6 7-.2 9.5 1.5 2.5-1.7 6-2.1 9.5-1.5V5c-3.5-.6-7-.2-9.5 1.5Z" fill="currentColor"/><path d="M12 6.5V20" style="stroke:var(--tab-bg)" stroke-width="1.4"/></svg><span>図鑑</span></a>
+  <a href="#search" data-tab="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m15.2 15.2 5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>検索</span></a>
+  <a href="#add" data-tab="add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>追加</span></a>
+  <a href="#config" data-tab="config"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2.5h3.4l.5 2.6 1.9.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.9 2.6.5v3.4l-2.6.5-.8 1.9 1.5 2.2-2.4 2.4-2.2-1.5-1.9.8-.5 2.6h-3.4l-.5-2.6-1.9-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.9-2.6-.5v-3.4l2.6-.5.8-1.9-1.5-2.2 2.4-2.4 2.2 1.5 1.9-.8Z" fill="currentColor"/><circle cx="12" cy="12" r="3.4" style="fill:var(--tab-bg)"/></svg><span>設定</span></a>
+</nav>
+
+<script src="js/icons.js"></script>
+<script src="js/anim.js"></script>
+<script src="js/anim-megger.js"></script>
+<script src="js/figs.js"></script>
+<script src="js/fig-relay.js"></script>
+<script src="js/fig-zukan.js"></script>
+<script src="js/plans.js"></script>
+<script src="js/seed.js"></script>
+<script src="js/store.js"></script>
+<script src="js/tools.js"></script>
+<script src="js/hakoniwa.js"></script>
+<script src="js/import-md.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
