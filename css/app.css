@@ -703,3 +703,60 @@ body.immersive .view { padding-block: 0 calc(var(--bottom) + 16px); }
 body.immersive .fig-card { border: 0; padding: 0; background: transparent; }
 
 .fig-banner { margin: 0; display: flex; align-items: baseline; gap: 4px; font-size: 13px; color: var(--ink-dim); padding: 6px 10px; border-radius: 8px; border: 1px dashed var(--warn); }
+
+/* ---- 絵の上で動かす教材（js/fig-pic.js） ---- */
+.pic { position: relative; width: 100%; aspect-ratio: 1536 / 1024; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #0f1b2b; }
+.pic img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; display: block; }
+.fig-body .pic svg.pic-ov { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; border: 0; border-radius: 0; }
+.pic-tag rect { fill: rgba(15, 34, 50, .86); stroke: rgba(230, 192, 99, .7); stroke-width: 2; }
+.pic-tag text { fill: #f6f8fa; font-size: 44px; font-weight: 800; }
+.pic-main { fill: none; stroke: #ffb547; stroke-width: 9; stroke-linecap: round; opacity: .85; }
+.pic-main.dead { stroke: #6b5a45; opacity: .6; }
+.pic-main.live { stroke: #ffb547; opacity: .5; stroke-dasharray: none; }
+.pic-sig { fill: none; stroke: #5aa0ec; stroke-width: 7; stroke-dasharray: 18 12; opacity: .35; }
+.pic-sig.on { opacity: 1; }
+.pic-vo { fill: none; stroke: #b49cff; stroke-width: 7; stroke-dasharray: 22 8 4 8; opacity: .35; }
+.pic-vo.on { opacity: 1; }
+.pic-trip { fill: none; stroke: #ff5a4a; stroke-width: 7; stroke-dasharray: 3 12; stroke-linecap: round; opacity: .15; }
+.pic-trip.on { opacity: 1; }
+.pic-test { fill: none; stroke: #ffe066; stroke-width: 7; stroke-dasharray: 10 10; opacity: 0; }
+.pic-test.on { opacity: 1; }
+.pic-lead { fill: none; stroke-width: 8; stroke-linecap: round; opacity: .45; }
+.pic-lead.red { stroke: #d8453a; } .pic-lead.blk { stroke: #1b1f24; }
+.pic-lead.on { opacity: 1; }
+.pic-badge { fill: rgba(15, 34, 50, .9); stroke: #e6c063; stroke-width: 3; }
+.pic-badgeT { font-size: 38px; font-weight: 800; }
+.pic-disp { fill: #5cd2ff; font-size: 26px; font-weight: 800; font-family: ui-monospace, Menlo, monospace; }
+.pic-volt { fill: #ffd166; font-size: 46px; font-weight: 800; paint-order: stroke; stroke: #0f2232; stroke-width: 6px; }
+.pic-small { fill: #f6f8fa; font-size: 40px; font-weight: 700; paint-order: stroke; stroke: rgba(15, 34, 50, .7); stroke-width: 4px; }
+.pic-lcd { fill: #1e2a1a; font-size: 48px; font-weight: 800; font-family: ui-monospace, Menlo, monospace; }
+.pic-screen { fill: #ffe066; font-size: 64px; font-weight: 800; font-family: ui-monospace, Menlo, monospace; }
+.pic-screen2 { fill: #ff7a5c; font-size: 40px; font-weight: 800; font-family: ui-monospace, Menlo, monospace; }
+.pic-panel { fill: rgba(15, 34, 50, .9); stroke: #2a4a60; stroke-width: 3; }
+.pic-phaseBg { fill: rgba(15, 34, 50, .88); stroke: #2a4a60; stroke-width: 3; }
+.pic-zone { fill: #3fb27f; fill-opacity: .2; stroke: #3fb27f; stroke-width: 2; }
+.pic-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: 10px; background: #0b1522; border: 1px solid var(--line); }
+.pic-status b { font-size: 16px; }
+.pic-chip { font-size: 13px; font-weight: 800; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-dim); white-space: nowrap; }
+.pic-chip.warn { color: #2a1d00; background: var(--warn); border-color: var(--warn); }
+.pic-chip.bad { color: #fff; background: #d8453a; border-color: #d8453a; }
+.pic-chip.ok { color: #0f2232; background: var(--ok); border-color: var(--ok); }
+.pic-views { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pic-view { min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink-dim); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.pic-view.on { background: #1d3350; border-color: var(--gold); color: var(--ink); }
+.pic-schem { display: block; width: 100%; height: auto; background: #0f1b2b; border-radius: 10px; border: 1px solid var(--line); }
+.sch-t { fill: #c3c2b7; font-size: 11px; } .sch-t2 { fill: #f0efec; font-size: 12px; } .sch-c { fill: #5aa0ec; font-size: 12px; } .sch-y { fill: #e3c46b; font-size: 13px; font-weight: 700; }
+.sch-r { fill: #ff5a4a; font-size: 12px; } .sch-v { fill: #ffd166; font-size: 12px; font-weight: 700; }
+.sch-box { fill: #1d3350; stroke: #8f98a6; }
+.sch-main { fill: none; stroke: #ffb547; stroke-width: 3; } .sch-main.dead { stroke: #6b5a45; }
+.sch-sig { fill: none; stroke: #5aa0ec; stroke-width: 2; stroke-dasharray: 5 4; opacity: .35; } .sch-sig.on { opacity: 1; }
+.sch-vo { fill: none; stroke: #b49cff; stroke-width: 2; stroke-dasharray: 7 3 2 3; opacity: .35; } .sch-vo.on { opacity: 1; }
+.sch-trip { fill: none; stroke: #ff5a4a; stroke-width: 2; stroke-dasharray: 1.5 4; stroke-linecap: round; opacity: .15; } .sch-trip.on { opacity: 1; }
+.pic-compare h4 { margin: 4px 0 6px; font-size: 14px; color: var(--gold); }
+.pic-cmp-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px; }
+.pic-cmp { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-size: 13px; }
+.pic-cmp b { font-size: 15px; } .pic-cmp .num { font-size: 18px; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+.pic-result .kv { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #0b1522; }
+
+/* 絵の教材は自分の「学習用モデル」の1行を持つので、上の共通の1行は出さない */
+.fig:has(.fig-body .fig-banner) > .fig-banner { display: none; }

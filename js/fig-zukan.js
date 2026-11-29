@@ -490,6 +490,9 @@
     setSens(30);
   }
 
+  // 絵の上で動かす教材（js/fig-pic.js）の「模式図」に、元の図を使う
+  window.GK_ZUKAN_RENDER = { mega: mega, elbSchem: elb };
+
   // 図鑑の各ページ。items/names/tools：その項目・道具のページから「しくみ図鑑」へつなぐ
   window.GK_ZUKAN = [
     { id: 'capacitance', name: '静電容量', render: capacitance, desc: '電気がたまるしくみ。測ったあとに放電がいる理由', items: ['insulation-test', 'dgr-relay'] },

@@ -41,7 +41,7 @@
   window.GK_FIG_PLAYER = {
     html: function (fig, start) {
       return '<div class="fig" data-fig-root>' +
-        '<p class="fig-banner"><span class="fig-sample">見本</span>この図はしくみの説明です。値・角度・時間は見本で、基準値ではありません。</p>' +
+        '<p class="fig-banner"><span class="fig-sample">学習用モデル</span>この図はしくみの説明です。値・角度・時間は見本で、基準値ではありません。</p>' +
         '<div class="fig-tabs" role="tablist">' + fig.tabs.map(function (t, i) {
           var on = start ? t.id === start : i === 0;
           return '<button type="button" role="tab" aria-selected="' + on + '" data-fig-tab="' + t.id + '"' + (on ? ' class="on"' : '') + '>' + t.name + '</button>';
