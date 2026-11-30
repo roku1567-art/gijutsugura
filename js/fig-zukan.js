@@ -103,7 +103,7 @@
       '</svg>' +
       '<div class="fig-ctrl"><button type="button" class="btn on" id="mGood">絶縁よい</button><button type="button" class="btn" id="mBad">絶縁わるい</button><button type="button" class="btn primary" id="mGo">測る</button></div>' +
       '<p class="fig-state" id="mSt" aria-live="polite">絶縁の状態を選んで「測る」を押してください。</p>' +
-      '<ul class="fig-pts"><li>最初はためる電流が大きいので値が低く、だんだん上がって落ち着く → 落ち着いてから読む</li><li>絶縁がわるいと漏れ電流が残り、値が低いまま</li></ul>' +
+      '<ul class="fig-pts"><li>最初はためる電流が大きいので値が低く、だんだん上がって落ち着く → 落ち着いてから読む</li><li>絶縁がわるいと漏れ電流が残り、値が低いまま</li><li>電流の向き：E（地面側）が＋、L（電線側）が−。電流は E から出て、地面と絶縁物を通り、L に戻る（機種の説明書でも確かめる）</li></ul>' +
       '<p class="fig-note">' + SAMPLE + '表示の値と時間は、しくみを見せるための見本です。</p>';
     var $ = c.$, good = true, T = 6;
     function iCh(t) { return 200 * Math.exp(-t / 0.35); } function iAb(t) { return 25 * Math.exp(-t / 1.6); } function iLk() { return good ? 0.5 : 50; }

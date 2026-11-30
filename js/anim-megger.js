@@ -30,11 +30,15 @@
     '<text x="300" y="126" text-anchor="middle" font-size="10" font-weight="700" fill="#182a37">測る電線</text>' +
     '<rect x="268" y="198" width="64" height="12" rx="2" fill="#2f9e44"/>' +              // 接地の棒
     '<path d="M276 198v12M288 198v12M300 198v12M312 198v12M324 198v12" stroke="#f0d43a" stroke-width="3"/>' +
-    '<text x="300" y="188" text-anchor="middle" font-size="10" font-weight="700" fill="#182a37">接地</text>' +
+    '<text x="300" y="220" text-anchor="middle" font-size="10" font-weight="700" fill="#182a37">接地</text>' +
     // 線（後ろに置く）
     '<path id="mg-leadE" fill="none" stroke="#24272c" stroke-width="5" stroke-linecap="round"/>' +
     '<path id="mg-leadL" fill="none" stroke="#d8453a" stroke-width="5" stroke-linecap="round"/>' +
     '<path id="mg-flow" fill="none" stroke="#ffe066" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="3 9" opacity="0"/>' +
+    '<path id="mg-flowE" fill="none" stroke="#ffe066" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="3 9" opacity="0"/>' +
+    '<path id="mg-flowI" d="M318 196 V112" fill="none" stroke="#e8890c" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="2 7" opacity="0"/>' +
+    '<g id="mg-pol" opacity="0"><text x="182" y="86" font-size="13" font-weight="700" fill="#ffe066">−</text><text x="180" y="148" font-size="13" font-weight="700" fill="#ffe066">＋</text>' +
+    '<text x="322" y="150" font-size="8.5" font-weight="700" fill="#9a5a00">絶縁を</text><text x="322" y="161" font-size="8.5" font-weight="700" fill="#9a5a00">通る</text></g>' +
     // 測定器
     '<g filter="url(#mg-shadow)"><rect x="18" y="38" width="156" height="196" rx="16" fill="url(#mg-body)" stroke="#6b5210" stroke-width="2"/></g>' +
     '<rect x="30" y="50" width="132" height="172" rx="10" fill="#2b2f36"/>' +
@@ -80,7 +84,15 @@
     var flow = $(svg, 'mg-flow');
     flow.setAttribute('d', leadPath(TERM.L, s.L));
     flow.setAttribute('opacity', s.flow ? 1 : 0);
-    flow.setAttribute('stroke-dashoffset', String(-(s.flowT || 0) * 120));
+    flow.setAttribute('stroke-dashoffset', String((s.flowT || 0) * 120));   // L へは戻ってくる向き
+    var fE = $(svg, 'mg-flowE');
+    fE.setAttribute('d', leadPath(TERM.E, s.E));
+    fE.setAttribute('opacity', s.flow ? 1 : 0);
+    fE.setAttribute('stroke-dashoffset', String(-(s.flowT || 0) * 120)); // E から出ていく向き
+    var fI = $(svg, 'mg-flowI');
+    fI.setAttribute('opacity', s.flow ? 1 : 0);
+    fI.setAttribute('stroke-dashoffset', String(-(s.flowT || 0) * 60));  // 接地 → 絶縁 → 電線
+    $(svg, 'mg-pol').setAttribute('opacity', s.flow ? 1 : 0);
     var ring = $(svg, 'mg-ring');
     if (s.ring) { ring.setAttribute('cx', s.ring[0]); ring.setAttribute('cy', s.ring[1]); ring.setAttribute('opacity', 1); }
     else ring.setAttribute('opacity', 0);
@@ -158,7 +170,7 @@
       },
       {
         title: '測って値を読む', dur: 4400,
-        text: '「測定」を押し続け、表示が落ち着いたら値を記録する（数値は例）。',
+        text: '「測定」を押し続け、表示が落ち着いたら値を記録する（数値は例）。電流は E（黒・＋）から出て、絶縁を通り、L（赤・−）に戻る。',
         update: function (svg, t) {
           var s = at500(base()); s.unit = 'MΩ'; s.L = TARGET.L; s.E = TARGET.E;
           s.press = t > 0.1 && t < 0.92;
