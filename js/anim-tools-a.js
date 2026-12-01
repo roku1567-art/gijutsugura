@@ -184,7 +184,7 @@
       '<rect x="' + (XE - 4) + '" y="' + (GND - 20) + '" width="8" height="90" fill="#c98a3a" stroke="#7a4f17"/><text x="' + (XE + 10) + '" y="' + (GND + 22) + '" font-size="10" font-weight="700" fill="#eef2f4">接地極（測る相手）</text>' +
       rod('ea-P', 'P') + rod('ea-C', 'C') +
       '<g id="ea-dim" opacity="0" stroke="#eef2f4" stroke-width="1.4" fill="#eef2f4"><path d="M' + XE + ' 214H' + XP + 'M' + XP + ' 214H' + XC + 'M' + XE + ' 208v12M' + XP + ' 208v12M' + XC + ' 208v12" fill="none"/>' +
-      '<text x="' + ((XE + XP) / 2) + '" y="208" text-anchor="middle" font-size="10" stroke="none">間隔（説明書）</text><text x="' + ((XP + XC) / 2) + '" y="208" text-anchor="middle" font-size="10" stroke="none">間隔</text></g>' +
+      '<text x="' + ((XE + XP) / 2) + '" y="208" text-anchor="middle" font-size="10" stroke="none">約10m（例）</text><text x="' + ((XP + XC) / 2) + '" y="208" text-anchor="middle" font-size="10" stroke="none">約10m（例）</text></g>' +
       K.flow('ea-fl', '#ffe066') +
       '<path id="ea-lE" pathLength="1" stroke-dasharray="1 1" fill="none" stroke="#2f9e44" stroke-width="4" stroke-linecap="round" d="M' + TE[0] + ' ' + TE[1] + 'C' + TE[0] + ' 150 ' + (XE + 30) + ' 120 ' + XE + ' ' + (GND - 20) + '"/>' +
       '<path id="ea-lP" pathLength="1" stroke-dasharray="1 1" fill="none" stroke="#f0c419" stroke-width="4" stroke-linecap="round" d="M' + TP[0] + ' ' + TP[1] + 'C' + TP[0] + ' 150 ' + (XP - 20) + ' 130 ' + XP + ' ' + (GND - 26) + '"/>' +
@@ -200,7 +200,9 @@
     function pose(svg, s, t) {
       K.turn(svg, p, s.knob, KN[0], KN[1]);
       K.txt(svg, p + '-lcd', s.lcd); K.txt(svg, p + '-unit', s.unit); K.txt(svg, p + '-sub', s.sub);
-      K.move(svg, 'ea-P', [XP, GND - 70 * (1 - s.rp)]); K.move(svg, 'ea-C', [XC, GND - 70 * (1 - s.rc)]);
+      var xp = XP + (s.dx || 0);
+      K.move(svg, 'ea-P', [xp, GND - 70 * (1 - s.rp)]);
+      K.$(svg, 'ea-lP').setAttribute('d', 'M' + TP[0] + ' ' + TP[1] + 'C' + TP[0] + ' 150 ' + (xp - 20) + ' 130 ' + xp + ' ' + (GND - 26)); K.move(svg, 'ea-C', [XC, GND - 70 * (1 - s.rc)]);
       K.show(svg, 'ea-dim', s.dim);
       ['E', 'P', 'C'].forEach(function (k) { K.$(svg, 'ea-l' + k).setAttribute('stroke-dashoffset', String(1 - s['l' + k])); });
       K.$(svg, 'ea-btn').setAttribute('transform', s.press ? 'translate(0 1.5)' : '');
@@ -216,15 +218,29 @@
       scenes: [
         { title: '電池を確かめる', dur: 2800, text: 'つまみを「電池」にして、電池の残りを確かめる。',
           update: function (svg, t) { var s = base(); s.knob = L(ang('OFF'), ang('電池'), S(t, 0.15, 0.55)); if (t > 0.55) { s.lcd = 'OK'; s.sub = '電池'; s.ok = t > 0.7; } s.ring = KN; pose(svg, s, t); } },
-        { title: '補助の棒（P・C）を一直線に打つ', dur: 4200, text: '接地極から一直線に、P と C の補助の棒を打つ。間隔は説明書の値で。',
-          update: function (svg, t) { var s = base(); s.rp = S(t, 0.05, 0.4); s.rc = S(t, 0.45, 0.8); s.dim = S(t, 0.82, 0.95); s.ring = t < 0.42 ? [XP, GND - 10] : [XC, GND - 10]; if (t > 0.85) s.tag = [[10, 10], '間隔は説明書の値で']; pose(svg, s, t); } },
-        { title: '線をつなぐ（E・P・C）', dur: 4200, text: '緑（E）を接地極、黄（P）と赤（C）を補助の棒へ。色と記号を合わせる。',
-          update: function (svg, t) { var s = base(); s.rp = s.rc = 1; s.lE = S(t, 0, 0.3); s.lP = S(t, 0.33, 0.63); s.lC = S(t, 0.66, 0.96); s.ring = t < 0.32 ? [XE, GND - 20] : t < 0.65 ? [XP, GND - 26] : [XC, GND - 26]; pose(svg, s, t); } },
+        { title: '補助の棒（P・C）を一直線に打つ', dur: 5200, text: '接地極から一直線に、P と C の補助の棒を打つ。間隔は多くの機種で約10mずつ（例。説明書で）。近すぎると値が狂う。湿った土に深く打つ。乾いていたら補助の棒に水をかける（接地極にはかけない）。',
+          update: function (svg, t) { var s = base(); s.rp = S(t, 0.05, 0.35); s.rc = S(t, 0.38, 0.65); s.dim = S(t, 0.68, 0.8); s.ring = t < 0.37 ? [XP, GND - 10] : t < 0.66 ? [XC, GND - 10] : null; if (t > 0.7) s.tag = [[10, 10], t < 0.85 ? '一直線・約10mずつ（例）' : '乾いた土なら補助の棒に水']; pose(svg, s, t); } },
+        { title: '線をつなぐ（E・P・C）', dur: 4800, text: '緑（E）を接地極、黄（P）と赤（C）を補助の棒へ。色と記号を合わせる。わにぐちは、さびのない金属にしっかり。P と C の線は、ぴったり並べたり巻いたままにしたりせず、離して広げる。',
+          update: function (svg, t) { var s = base(); s.rp = s.rc = 1; s.lE = S(t, 0, 0.25); s.lP = S(t, 0.28, 0.53); s.lC = S(t, 0.56, 0.81); s.ring = t < 0.27 ? [XE, GND - 20] : t < 0.55 ? [XP, GND - 26] : t < 0.82 ? [XC, GND - 26] : [260, 132]; if (t > 0.84) s.tag = [[10, 10], 'P と C の線は離して広げる']; pose(svg, s, t); } },
         { title: '地電圧を確かめる', dur: 3200, text: 'つまみを「地電圧」に。大地に電圧があると正しく測れない（どこまでよいかは説明書で）。',
           update: function (svg, t) { var s = base(1); s.knob = L(ang('電池'), ang('地電圧'), S(t, 0.1, 0.45)); if (t > 0.45) { s.lcd = '0.3'; s.unit = 'V'; s.sub = '地電圧（例）'; s.ok = t > 0.65; } s.ring = KN; pose(svg, s, t); } },
         { title: '測って値を読む', dur: 4400, text: 'つまみを「Ω」にして「測定」を押す。C から大地を通って電流が流れ、値が出る（数値は例）。',
           update: function (svg, t) { var s = base(1); s.knob = L(ang('地電圧'), ang('Ω'), S(t, 0, 0.18)); s.unit = 'Ω'; s.press = t > 0.22 && t < 0.88; s.lcd = t > 0.25 ? K.count(t, 0.25, 0.8, 8.2) : '----'; s.sub = s.press ? '測定中' : ''; s.ring = [231, 82]; s.ok = t > 0.9; pose(svg, s, t); } },
-        { title: '竣工・前回の値と比べる', dur: 3600, text: '値を記録し、竣工・前回と比べて大きく変わっていないかを見る。基準の値は接地の種類で変わる（資料で確かめる）。',
+        { title: 'P をずらして確かめる', dur: 6000, text: 'P の棒だけを前と後ろに少し（例 1〜2m）ずらして、もう一度測る。値がほとんど変わらなければ、間隔は足りている。大きく変わるなら、間隔が足りないか、まわりの影響がある（数値は例）。',
+          update: function (svg, t) {
+            var s = base(1); s.knob = ang('Ω'); s.unit = 'Ω';
+            var ph = t < 0.33 ? 0 : t < 0.66 ? 1 : 2;
+            s.dx = ph === 0 ? 0 : ph === 1 ? -18 * S(t, 0.33, 0.43) : -18 + 36 * S(t, 0.66, 0.76);
+            var lt = (t % 0.33) / 0.33;
+            s.press = lt > 0.35 && lt < 0.85;
+            s.lcd = lt > 0.4 ? ['8.2', '8.3', '8.1'][ph] : '----';
+            s.sub = ['P そのまま', 'P を前へ', 'P を後ろへ'][ph];
+            s.ring = [XP + s.dx, GND - 10];
+            if (t > 0.86) s.tag = [[10, 10], 'ほとんど同じ → 間隔は足りている'];
+            s.ok = t > 0.9;
+            pose(svg, s, t);
+          } },
+        { title: '竣工・前回の値と比べる', dur: 4200, text: '値を記録し、竣工・前回と比べて大きく変わっていないかを見る。天気・地面の乾き湿り・棒の間隔・測り方（3極法か）・接地線を外したかも書いておくと、比べやすい。基準の値は接地の種類で変わる（資料で確かめる）。',
           update: function (svg, t) { var s = base(1); s.knob = ang('Ω'); s.lcd = '8.2'; s.unit = 'Ω'; s.tbl = S(t, 0.1, 0.4); pose(svg, s, t); } }
       ]
     };
