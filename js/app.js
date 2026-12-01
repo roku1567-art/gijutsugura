@@ -184,6 +184,7 @@ var GK_APP_VERSION = '1.5';
     var html = crumbs([['ホーム', '#home'], [s.name, '#shelf-' + s.id], [f.name, '']]);
     html += '<header class="page-head with-icon">' + icon(f.icon, 'eq big') + '<div><p class="page-kicker">' + esc(s.name) + ' ・ ' + GROUP_NAME[f.group] + '</p><h1>' + esc(f.name) + '</h1></div></header>';
     if (f.group === 'test' || f.id === 'relay') html += '<a class="zukan-banner" href="#zukan"><b>しくみ図鑑</b><span>メガ・接地抵抗計・クランプ・試験器などのしくみを、絵と動きで見る</span><span class="chev" aria-hidden="true">›</span></a>';
+    if (f.id === 'comm' && window.GK_ANIM['comm-basic']) html += '<a class="zukan-banner" href="#howto-comm-basic"><b>通信のしくみを動きで見る</b><span>ハブ・ルーター・IPアドレス、SIM、現場の全体図（監視・アグリゲーター）</span><span class="chev" aria-hidden="true">›</span></a>';
     if (list.some(function (x) { return x.freq; })) html += '<p class="hint">よく起きる度合いが「多い」項目から順に並べています。</p>';
     html += sceneBanner();
     html += '<a class="btn more-link add-link" href="#add-' + f.id + '">＋ この分野に項目を追加</a>';
@@ -647,6 +648,8 @@ var GK_APP_VERSION = '1.5';
   // ---- しくみ図鑑 ----
   // ---- 使い方を動きで見る（道具ごとのアニメの一覧と、大きく見るページ） ----
   // 一覧の並び：道具ごとに本体のアニメ、続けて追加のアニメ（extra:true・tool が同じもの）
+  // 道具ではない「しくみ」の動き。field＝つながる分野
+  var TOPICS = { comm: { id: 'comm', name: '通信のしくみ', field: 'comm', topic: true } };
   function howtoEntries() {
     var out = [], A = window.GK_ANIM;
     window.GK_TOOLS.TOOLS.forEach(function (t) {
@@ -654,16 +657,20 @@ var GK_APP_VERSION = '1.5';
       if (k) out.push({ id: t.id, key: k, tool: t, name: t.name, sub: t.full });
       Object.keys(A).forEach(function (x) { if (A[x].extra && A[x].tool === t.id) out.push({ id: x, key: x, tool: t, name: A[x].short || A[x].title, sub: t.name + 'の詳しい使い方', extra: true }); });
     });
+    Object.keys(TOPICS).forEach(function (tp) {
+      Object.keys(A).forEach(function (x) { if (A[x].topic === tp) out.push({ id: x, key: x, tool: TOPICS[tp], name: A[x].short || A[x].title, sub: TOPICS[tp].name, topic: tp }); });
+    });
     return out;
   }
   function renderHowtoList() {
     var list = howtoEntries();
     view.innerHTML = crumbs([['ホーム', '#home'], ['使い方を動きで見る', '']]) +
-      '<header class="page-head"><h1>使い方を動きで見る</h1><p class="page-note">道具の使い方を、動く絵で順に見ます。カードを押すと大きく開きます。</p></header>' +
+      '<header class="page-head"><h1>使い方を動きで見る</h1><p class="page-note">道具の使い方と、通信などのしくみを、動く絵で順に見ます。カードを押すと大きく開きます。</p></header>' +
       '<p class="sample-note">道具はメーカーを特定しない一般的な形です。表示の数値・電圧・時間は例です。本当の値と判定は、説明書と各項目で確かめてください。</p>' +
-      '<div class="howto-grid">' + list.map(function (en) {
-        var k = en.key, a = window.GK_ANIM[k];
-        return '<a class="howto-card' + (en.extra ? ' extra' : '') + '" href="#howto-' + en.id + '"><span class="howto-thumb" data-thumb="' + k + '" aria-hidden="true"></span>' +
+      '<div class="howto-grid">' + list.map(function (en, j) {
+        var k = en.key, a = window.GK_ANIM[k], prevE = list[j - 1];
+        var head = en.topic && (!prevE || prevE.topic !== en.topic) ? '<h2 class="howto-group">しくみを動きで見る：' + esc(en.tool.name) + '</h2>' : (j === 0 ? '<h2 class="howto-group">道具の使い方</h2>' : '');
+        return head + '<a class="howto-card' + (en.extra ? ' extra' : '') + '" href="#howto-' + en.id + '"><span class="howto-thumb" data-thumb="' + k + '" aria-hidden="true"></span>' +
           '<span class="howto-body"><b>' + esc(en.name) + '</b><small>' + esc(en.sub) + '・' + a.scenes.length + '場面</small>' +
           '<ol class="howto-steps">' + a.scenes.map(function (sc) { return '<li>' + esc(sc.title) + '</li>'; }).join('') + '</ol></span></a>';
       }).join('') + '</div>';
@@ -683,15 +690,16 @@ var GK_APP_VERSION = '1.5';
     view.innerHTML = crumbs([['ホーム', '#home'], ['使い方を動きで見る', '#howto'], [en.name, '']]) +
       '<header class="page-head"><p class="page-kicker">使い方を動きで見る ・ ' + (i + 1) + ' / ' + list.length + '</p><h1>' + esc(a.title) + '</h1></header>' +
       (t.dc ? '<p class="sample-note warn-text">直流に使えるか（要確認）：' + esc(t.dc) + '</p>' : '') +
-      '<section class="panel" data-sec="motion"><div id="howto-anim">' + window.GK_ANIM_PLAYER.html(a, esc(t.name) + 'の使い方のアニメ') + '</div>' +
-      '<p class="hint">' + (a.extra ? '結線は分かりやすくした模型の図です。本物の端子の名前・配置は、機種の説明書と図面で確かめてください。数値はすべて例です。' : '道具はメーカーを特定しない一般的な形です。表示の数値・電圧・時間は例です。') + '</p></section>' +
+      '<section class="panel" data-sec="motion"><div id="howto-anim">' + window.GK_ANIM_PLAYER.html(a, esc(t.name) + (en.topic ? 'のアニメ' : 'の使い方のアニメ')) + '</div>' +
+      '<p class="hint">' + (en.topic ? '分かりやすくした模型の図です。住所（IPアドレス）などの数字は例です。この現場の本当のつながり方は、図面と担当に確かめてください。' : a.extra ? '結線は分かりやすくした模型の図です。本物の端子の名前・配置は、機種の説明書と図面で確かめてください。数値はすべて例です。' : '道具はメーカーを特定しない一般的な形です。表示の数値・電圧・時間は例です。') + '</p></section>' +
       '<section class="panel"><h2>手順の一覧</h2><p class="muted">押すと、その場面から動きます。</p><ol class="howto-list">' + a.scenes.map(function (sc, j) {
         return '<li><button type="button" class="howto-go" data-anim-go="' + j + '"><span class="howto-no">' + (j + 1) + '</span><span><b>' + esc(sc.title) + '</b><small>' + esc(sc.text) + '</small></span></button></li>';
       }).join('') + '</ol></section>' +
-      (more.length ? '<section class="panel"><h2>' + esc(t.name) + 'の、ほかの動き</h2><div class="item-list">' + more.map(function (x) {
+      (more.length ? '<section class="panel"><h2>' + esc(t.name) + (en.topic ? 'の、ほかの章' : 'の、ほかの動き') + '</h2><div class="item-list">' + more.map(function (x) {
         return '<a class="item-row" href="#howto-' + x.id + '"><span class="item-main"><span class="item-name">' + esc(x.name) + '</span><span class="item-sum">' + window.GK_ANIM[x.key].scenes.length + '場面</span></span></a>';
       }).join('') + '</div></section>' : '') +
-      '<a class="zukan-banner" href="#tool-' + t.id + '"><b>道具置き場</b><span>' + esc(t.name) + 'の安全の注意・使う項目・資料を見る</span><span class="chev" aria-hidden="true">›</span></a>' +
+      (en.topic ? '<a class="zukan-banner" href="#field-' + t.field + '"><b>' + esc(field(t.field) ? field(t.field).name : t.name) + 'の項目</b><span>困ったときの手順・資料を見る</span><span class="chev" aria-hidden="true">›</span></a>'
+        : '<a class="zukan-banner" href="#tool-' + t.id + '"><b>道具置き場</b><span>' + esc(t.name) + 'の安全の注意・使う項目・資料を見る</span><span class="chev" aria-hidden="true">›</span></a>') +
       '<nav class="howto-nav" aria-label="ほかの道具"><a class="btn" href="#howto-' + prev.id + '">‹ ' + esc(prev.name) + '</a><a class="btn" href="#howto">一覧</a><a class="btn" href="#howto-' + next.id + '">' + esc(next.name) + ' ›</a></nav>';
     mountAnim(document.getElementById('howto-anim'), a);
   }

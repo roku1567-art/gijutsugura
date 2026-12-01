@@ -814,3 +814,6 @@ body.immersive .fig-card { border: 0; padding: 0; background: transparent; }
 .brand-name { white-space: nowrap; }
 .back-btn:not([hidden]) + .brand { gap: 6px; }
 @media (max-width: 380px) { .back-btn:not([hidden]) + .brand .logo { width: 38px; } .back-btn:not([hidden]) + .brand .brand-name { font-size: 26px; } }
+
+/* 動きで見る：まとまりの見出し */
+.howto-group { font-size: 15px; margin: 10px 2px 0; color: var(--ink-dim); }
