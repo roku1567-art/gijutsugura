@@ -1,5 +1,5 @@
 // 動きで見る：通信のしくみ（3つの章）。
-// ① LAN・ハブ・ルーター・IPアドレス ② SIM とモバイル通信 ③ 現場の全体図（PCS・蓄電池・遠隔監視・アグリゲーター）。
+// ① LAN・ハブ・ルーター・IPアドレス ② SIM とモバイル通信 ③ 現場の全体図（低圧の系統用蓄電所の例）。
 // 一般的な考え方を、分かりやすくした模型の図で見せる。この現場の本当のつながり方は図面・担当に確かめる（要確認）。
 // 住所（IPアドレス）は説明用の例。現場の本当の住所・機器名・会社名は書かない。
 (function () {
@@ -207,7 +207,7 @@
           } },
         { title: '閉域網：インターネットを通らない道', dur: 5400, text: '監視や制御の通信は、携帯会社の網から、インターネットに出ずに会社へ直接届く「専用の道（閉域網）」を使うことがある。',
           update: function (s, t) { pose(s, { on: MOB.concat(['mn', 'tm', 'cl', 'clt', 'mon']), dim: ['net', 'mi'], waves: true, hi: t > 0.8 ? ['mon'] : [], pk: [[R2T.concat(T2M.slice(1)).concat([[262, 206], [262, 222]]), S(t, 0.05, 0.9), '包み']], tag: [TAGPT, '外の人が入りにくい道'] }, t); } },
-        { title: '光回線との違い', dur: 5400, text: '光回線は線で届き、光の箱（ONU）から中へつなぐ。光が開通するまでの間、SIM ルーターで仮につなぐことがある（この現場の形は要確認）。',
+        { title: '光回線との違い', dur: 5400, text: '光回線は線で届き、光の箱（ONU）から中へつなぐ。光が開通するまでの間、SIM ルーターで仮につなぐことがある。PCS に SIM の通信モジュールを差して、直接つなぐ形もある（③で見る。この現場の形は要確認）。',
           update: function (s, t) { pose(s, { on: FULL.concat(['onu', 'fb', 'fr', 'fx']), waves: true, hi: t < 0.5 ? ['onu'] : ['rt'], tag: [TAGPT, t < 0.5 ? '光回線：まだ開通していない' : '開通までは SIM で（要確認）', t > 0.5] }, t); } },
         { title: 'つながらないときに見る所', dur: 6400, text: '①電源のランプ ②電波の本数 ③SIM がしっかり入っているか ④契約が止まっていないか（④は担当に確かめる）。順は例。',
           update: function (s, t) {
@@ -219,73 +219,86 @@
     };
   })();
 
-  // ======================== ③ 現場の全体図 ========================
+  // ======================== ③ 現場の全体図（低圧の系統用蓄電所の例） ========================
+  // 系統用の蓄電所でよくある形の例。機器の名前は役目で書く（メーカー・型番は書かない）。
   (function () {
     var p = 'c3';
+    var TAG3 = [10, 230];
     var N = [
-      { id: 'pcs', x: 14, y: 140, w: 62, h: 40, label: 'PCS', sub: '直流⇔交流',
-        extra: '<g id="c3-stick"><rect x="76" y="148" width="14" height="8" rx="1" fill="#2f7d4a" stroke="#14532d"/><path d="M79 150h2M83 150h2M79 154h6" stroke="#e8c27a" stroke-width="1"/></g>' },
-      { id: 'bat', x: 14, y: 200, w: 62, h: 44, label: '蓄電池', sub: '',
-        extra: '<rect x="22" y="232" width="46" height="7" rx="2" fill="#2b2f36"/><rect id="c3-bf" x="23" y="233" width="22" height="5" rx="1.5" fill="#4be08a"/>' },
-      { id: 'mtr', x: 98, y: 200, w: 62, h: 44, label: '計測器', sub: '（例）' },
-      { id: 'ctl', x: 98, y: 140, w: 70, h: 40, label: '制御の箱', sub: '（例 EMS）' },
-      { id: 'rm', x: 164, y: 46, w: 60, h: 30, label: 'ルーター', sub: '', size: 9.5, ant: true },
-      { id: 'ra', x: 164, y: 96, w: 60, h: 30, label: '指令用の口', sub: '', size: 9 },
-      { id: 'mon', x: 246, y: 40, w: 108, h: 40, label: '自分たちの遠隔監視', sub: '見る', size: 9.5 },
-      { id: 'agg', x: 246, y: 150, w: 108, h: 40, label: 'アグリゲーター', sub: 'まとめて動かす' },
-      { id: 'mkt', x: 246, y: 212, w: 108, h: 30, label: '電力の市場など', sub: null, cloud: true, size: 9.5 }
+      { id: 'mc', x: 6, y: 8, w: 112, h: 34, label: 'PCSメーカーのクラウド', sub: 'アプリで見る', cloud: true, size: 9 },
+      { id: 'ag', x: 140, y: 8, w: 110, h: 34, label: 'アグリゲーターの', sub: 'システム', cloud: true, size: 9.5 },
+      { id: 'mk', x: 262, y: 8, w: 94, h: 34, label: '市場・広域機関', sub: 'など', cloud: true, size: 9.5 },
+      { id: 'pcs', x: 14, y: 112, w: 62, h: 36, label: 'PCS', sub: '直流⇔交流',
+        extra: '<g id="c3-stick"><rect x="50" y="98" width="9" height="15" rx="1" fill="#2f7d4a" stroke="#14532d"/><path d="M52 101v9M55 101v9" stroke="#e8c27a" stroke-width="1"/></g>' },
+      { id: 'gw', x: 94, y: 112, w: 86, h: 36, label: 'アグリの箱', sub: '（GW）現場に置く', size: 9.5 },
+      { id: 'hub', x: 196, y: 116, w: 76, h: 28, label: 'ハブ', size: 10 },
+      { id: 'vpn', x: 284, y: 112, w: 70, h: 36, label: 'VPN', sub: 'ルーター', ant: false },
+      { id: 'bat', x: 14, y: 170, w: 62, h: 40, label: '蓄電池', sub: '',
+        extra: '<rect x="22" y="200" width="46" height="6" rx="2" fill="#2b2f36"/><rect id="c3-bf" x="23" y="201" width="22" height="4" rx="1.5" fill="#4be08a"/>' },
+      { id: 'mtr', x: 94, y: 170, w: 76, h: 40, label: '計測メーター', sub: '電力・電圧', size: 9.5 },
+      { id: 'cv', x: 182, y: 170, w: 80, h: 40, label: '変換器', sub: '485 → LAN' },
+      { id: 'pc', x: 272, y: 170, w: 82, h: 40, label: 'パルス', sub: 'カウンター', size: 9.5 }
     ];
-    var Ls = [['pb', 'M45 180V200', 'serial'], ['pc', 'M90 160H98', 'serial'], ['mc', 'M129 200V180', 'serial'], ['cm', 'M140 140V61H164'], ['ca', 'M158 140V111H164'],
-      ['rmo', 'M224 61H246'], ['rag', 'M246 176H238V70H224'], ['rao', 'M224 111H236V170H246'], ['shr', 'M194 76V96'], ['am', 'M300 190V212', 'fiber']];
+    var Ls = [['bp', 'M45 170V148', 'power'], ['pg', 'M76 130H94', 'cmd'], ['gh', 'M180 130H196'], ['hv', 'M272 130H284'],
+      ['mcv', 'M170 190H182', 'serial'], ['ch', 'M222 170V144'], ['ph', 'M313 170V158H262V144'],
+      ['va', 'M319 112V62H226V42', 'closed'], ['am', 'M250 25H262'], ['rad', 'M54 98 Q46 70 62 42', 'radio'],
+      ['wm', 'M313 220V210', 'serial']];
+    function lk(l) {
+      if (l[2] === 'power') return '<path id="c3-' + l[0] + '" d="' + l[1] + '" stroke="#9fb3c1" stroke-width="5" fill="none"/>';
+      if (l[2] === 'cmd') return '<path id="c3-' + l[0] + '" d="' + l[1] + '" stroke="#ff8a5c" stroke-width="3" fill="none"/>';
+      return link(p, l[0], l[1], l[2]);
+    }
     var SVG = frame(p,
-      '<rect id="c3-site" x="6" y="30" width="226" height="222" rx="10" fill="#1c3b52" stroke="#5c7d96" stroke-dasharray="4 4"/><text id="c3-sitet" x="14" y="44" font-size="9.5" font-weight="700" fill="#9fb3c1">現場（例）</text>' +
-      Ls.map(function (l) { return link(p, l[0], l[1], l[2]); }).join('') + N.map(function (n) { return dev(p, n); }).join('') +
-      '<g id="c3-q" opacity="0"><circle cx="96" cy="128" r="10" fill="#ef7a6a"/><text x="96" y="132.5" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">?</text></g>' +
-      '<g id="c3-lock" opacity="0"><rect x="230" y="120" width="14" height="11" rx="2" fill="#e6c063"/><path d="M233 120v-4a4 4 0 0 1 8 0v4" fill="none" stroke="#e6c063" stroke-width="2"/></g>' +
-      '<g id="c3-thief" opacity="0"><circle cx="330" cy="114" r="10" fill="#5a2a2a" stroke="#ef7a6a" stroke-width="2"/><text x="330" y="118" text-anchor="middle" font-size="11" font-weight="700" fill="#ef7a6a">!</text><path d="M318 116 H262" stroke="#ef7a6a" stroke-width="2" stroke-dasharray="3 3"/></g>');
-    var ALL = ['site', 'sitet', 'pcs', 'bat', 'mtr', 'ctl', 'rm', 'ra', 'mon', 'agg', 'mkt', 'pb', 'pc', 'mc', 'cm', 'ca', 'rmo', 'rao', 'rag', 'shr', 'am', 'q', 'lock', 'thief', 'stick'];
-    var SUB0 = { pcs: '直流⇔交流', bat: '', mtr: '（例）', ctl: '（例 EMS）', rm: '', ra: '', mon: '見る', agg: 'まとめて動かす' };
+      '<rect id="c3-site" x="4" y="54" width="352" height="166" rx="10" fill="#1c3b52" stroke="#5c7d96" stroke-dasharray="4 4"/><text id="c3-sitet" x="12" y="68" font-size="9.5" font-weight="700" fill="#9fb3c1">現場（例）</text>' +
+      '<text id="c3-vpnt" x="234" y="58" font-size="8.5" font-weight="700" fill="#7fd3ff" opacity="0">VPN：鍵つきの専用の道</text>' +
+      '<text id="c3-simt" x="64" y="76" font-size="8.5" font-weight="700" fill="#e6c063" opacity="0">SIM の電波</text>' +
+      Ls.map(lk).join('') + N.map(function (n) { return dev(p, n); }).join('') +
+      '<g id="c3-q" opacity="0"><circle cx="70" cy="100" r="8" fill="#ef7a6a"/><text x="70" y="104" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">?</text></g>' +
+      '<g id="c3-thief" opacity="0"><circle cx="150" cy="78" r="9" fill="#5a2a2a" stroke="#ef7a6a" stroke-width="2"/><text x="150" y="82" text-anchor="middle" font-size="11" font-weight="700" fill="#ef7a6a">!</text></g>');
+    var ALL = ['site', 'sitet', 'vpnt', 'simt', 'mc', 'ag', 'mk', 'pcs', 'gw', 'hub', 'vpn', 'bat', 'mtr', 'cv', 'pc', 'stick', 'q', 'thief'].concat(Ls.map(function (l) { return l[0]; }));
+    var SUB0 = { mc: 'アプリで見る', ag: 'システム', mk: 'など', pcs: '直流⇔交流', gw: '（GW）現場に置く', vpn: 'ルーター', bat: '', mtr: '電力・電圧', cv: '485 → LAN', pc: 'カウンター' };
     var base = poser(p, ALL, SUB0);
     function pose(s, st, t) {
       var after = st.after;
       st.after = function (svg, tt) { K.$(svg, 'c3-bf').setAttribute('width', String(Math.round(44 * (st.soc == null ? 0.5 : st.soc)))); if (after) after(svg, tt); };
+      st.on = ['site', 'sitet'].concat(st.on || []);
+      if (st.tag && !st.tag[0]) st.tag[0] = TAG3;
       base(s, st, t);
     }
-    var SITE = ['site', 'sitet', 'pcs', 'bat', 'mtr', 'ctl', 'pb', 'pc', 'mc', 'stick'];
-    var MON = SITE.concat(['rm', 'mon', 'cm', 'rmo']);
-    var ALLV = MON.concat(['ra', 'agg', 'mkt', 'ca', 'rao', 'am']);
-    var UP = [[129, 160], [140, 140], [140, 61], [194, 61], [246, 61], [300, 60]];      // 制御の箱 → 監視
-    var CMD = [[300, 170], [246, 170], [236, 170], [236, 111], [194, 111], [158, 111], [158, 140], [133, 160], [90, 160], [45, 160], [45, 222]]; // 指令 → 蓄電池
+    function T(text, warn) { return [TAG3, text, warn]; }
+    var POW = ['bat', 'pcs', 'bp', 'stick'];
+    var MEAS = POW.concat(['mtr', 'cv', 'pc', 'mcv', 'wm']);
+    var LAN = MEAS.concat(['hub', 'ch', 'ph', 'gw', 'gh']);
+    var OUT = LAN.concat(['vpn', 'hv', 'va', 'ag', 'vpnt']);
+    var AGG = OUT.concat(['mk', 'am', 'pg']);
+    var ALLV = AGG.concat(['mc', 'rad', 'simt']);
+    var M2H = [[132, 190], [222, 190], [222, 130]], P2H = [[313, 210], [313, 158], [262, 158], [262, 144]];
+    var H2A = [[222, 130], [319, 130], [319, 62], [226, 62], [226, 30]];
+    var CMD = [[200, 30], [226, 42], [226, 62], [319, 62], [319, 130], [234, 130], [137, 130], [45, 130], [45, 186]];
     A['comm-site'] = {
-      title: '現場の全体図：PCS・蓄電池・遠隔監視・アグリゲーター', topic: 'comm', short: '③ 現場の全体図', thumb: 5,
+      title: '現場の全体図：低圧の系統用蓄電所の例', topic: 'comm', short: '③ 現場の全体図（系統用の例）', thumb: 6,
       svg: SVG,
       scenes: [
-        { title: '現場の中の機械', dur: 4800, text: '蓄電池の電気は PCS（パワコン）で交流に変わる。計測器が電気の量を測り、制御の箱がまとめて指示を出す（機械の数・名前は現場で違う。例）。',
-          update: function (s, t) { var i = Math.min(3, Math.floor(t * 4)); pose(s, { on: SITE, hi: [['bat'], ['pcs'], ['mtr'], ['ctl']][i] }, t); } },
-        { title: '現場の中の会話', dur: 5000, text: 'PCS・蓄電池・計測器は、制御の箱と細い線（RS-485 など）や LAN で話している。方式は機種で違う（説明書で）。',
-          update: function (s, t) { pose(s, { on: SITE, run: [['pb', 1], ['pc', 1], ['mc', 1]], pk: [[[[45, 222], [45, 160], [133, 160]], S(t, 0.05, 0.5), 'データ', COL.data], [[[129, 222], [129, 160]], S(t, 0.4, 0.85), 'データ', COL.data]], tag: [TAGPT, '中の会話は細い線や LAN'] }, t); } },
-        { title: 'PCS に差す基板の部品', dur: 5400, text: 'PCS に、基板がむき出しの棒のような部品が差してあった。通信の口を足す部品か、データを出す部品かなど、何かは決めつけない。型番と説明書で確かめる（要確認）。',
-          update: function (s, t) { pose(s, { on: SITE.concat(['q']), hi: ['pcs'], ring: [83, 152], ringR: 14, tag: [TAGPT, '何の部品か：要確認', true] }, t); } },
-        { title: '自分たちの遠隔監視', dur: 5200, text: '制御の箱が集めたデータ（電力・エラーなど）を、ルーターから自分たちの監視の画面へ送る。監視は主に「見る」ための通信。',
-          update: function (s, t) { pose(s, { on: MON, hi: t > 0.8 ? ['mon'] : ['rm'], pk: [[UP, S(t, 0.05, 0.85), '見る', COL.data]], tag: [TAGPT, '監視＝データを見る'] }, t); } },
-        { title: 'アグリゲーターとは', dur: 5400, text: 'アグリゲーターは、たくさんの蓄電池をまとめて、電力の市場などに合わせて「いつ充電・放電するか」を決める会社。',
-          update: function (s, t) { pose(s, { on: ALLV, hi: ['agg'], run: [['am', -1]], pk: [[[[300, 232], [300, 190]], S(t, 0.1, 0.5), '値段など', '#cfd8df']], tag: [TAGPT, 'たくさんの電池をまとめる'] }, t); } },
-        { title: '指令が蓄電池を動かす', dur: 6000, text: 'アグリゲーターの指令が、通信で制御の箱へ届き、PCS を通って蓄電池が充電・放電する。監視と違い「動かす」ための通信。',
-          update: function (s, t) { var k = S(t, 0.05, 0.75); pose(s, { on: ALLV, hi: t > 0.75 ? ['bat'] : ['agg'], pk: [[CMD, k, '指令', COL.cmd]], soc: t > 0.75 ? 0.5 + 0.4 * S(t, 0.75, 1) : 0.5, sub: { bat: t > 0.75 ? '充電中（例）' : '' }, tag: [TAGPT, '指令＝電池を動かす'] }, t); } },
-        { title: 'なぜ道を分けるのか', dur: 6400, text: '指令の道を外の人に乗っ取られると、電池を勝手に動かされる。だから「見る」道と「動かす」道を分けたり、専用の道（閉域網・VPN）や鍵を使ったりする。国のサイバーセキュリティの手引きもある。',
-          update: function (s, t) { var bad = t < 0.5; pose(s, { on: ALLV.concat(bad ? ['thief'] : ['lock']), hi: bad ? ['ra'] : ['ra', 'rm'], ng: bad && t > 0.25 ? [254, 104] : null, tag: [TAGPT, bad ? '乗っ取られると勝手に動く' : '分ける・鍵をかける', bad] }, t); } },
-        { title: 'この現場の形は？（要確認）', dur: 6400, text: '分けて別々の口から出す形と、1つのルーターを分けて使う形がある。この現場がどちらかは、図面と担当に確かめる（要確認）。',
-          update: function (s, t) {
-            var share = t > 0.5;
-            var k = S(t % 0.5 * 2, 0.1, 0.9);
-            var cmdB = [[300, 176], [246, 176], [238, 176], [238, 70], [194, 70], [194, 111], [158, 111], [158, 140]];
-            pose(s, { on: share ? MON.concat(['agg', 'mkt', 'am', 'shr', 'ra', 'ca', 'rag']) : ALLV, hi: share ? ['rm'] : ['rm', 'ra'],
-              pk: [[UP, k, '見る', COL.data], [share ? cmdB : CMD.slice(0, 8), k, '指令', COL.cmd]],
-              sub: share ? { ra: '中で分ける', rm: '1つを共有' } : { ra: '別の口', rm: '監視用' },
-              tag: [TAGPT, share ? '形B：1つを分けて使う' : '形A：別々の口から出す'] }, t);
-          } },
-        { title: '点検で通信の線を抜くとき', dur: 5600, text: '通信の線や部品を抜くと、監視も指令も止まる。抜く前に、監視の担当やアグリゲーターへの連絡が要るかを確かめる（要確認）。',
-          update: function (s, t) { var off = t > 0.35; pose(s, { on: off ? SITE.concat(['rm', 'ra', 'mon', 'agg', 'mkt', 'am', 'rmo', 'rao']) : ALLV, ng: off ? [140, 112] : null, sub: off ? { mon: '止まる', agg: '止まる' } : {}, ring: [140, 112], tag: [TAGPT, off ? '監視も指令も止まる' : '抜く前に連絡が要るか', true] }, t); } }
+        { title: '電気の通り道', dur: 4400, text: '蓄電池の直流を、PCS（パワコン）が交流に変えて電力会社の線へ送る。充電のときは逆向き。ここから先は、それを動かすための「通信」の話。',
+          update: function (s, t) { pose(s, { on: POW, hi: t < 0.5 ? ['bat'] : ['pcs'], run: [['bp', 1]], soc: 0.5, tag: T('電気：蓄電池 ⇔ PCS ⇔ 電力会社の線') }, t); } },
+        { title: '測る機械', dur: 5000, text: '計測メーターが受電点の電力・電圧などを測る。電力会社の電力量計からはパルス（数の信号）が出て、パルスカウンターが数える。',
+          update: function (s, t) { pose(s, { on: MEAS, hi: t < 0.5 ? ['mtr'] : ['pc'], run: [['wm', -1]], tag: T(t < 0.5 ? '計測メーター：電力・電圧など' : '電力量計のパルスを数える') }, t); } },
+        { title: '変換器＝言葉の通訳', dur: 5000, text: '計測メーターは RS-485 という細い線の言葉で話す。変換器が LAN の言葉に通訳する（Modbus の RTU → TCP）。',
+          update: function (s, t) { pose(s, { on: MEAS.concat(['hub', 'ch']), hi: ['cv'], run: [['mcv', 1]], pk: [[M2H, S(t, 0.1, 0.9), t < 0.5 ? '485' : 'LAN', COL.data]], tag: T('細い線の言葉 → LAN の言葉') }, t); } },
+        { title: 'ハブに集まる', dur: 5000, text: '変換器・パルスカウンター・アグリゲーターの箱が、ハブ（線の口を増やす分かれ道）でつながる。',
+          update: function (s, t) { pose(s, { on: LAN, hi: ['hub'], pk: [[M2H, S(t, 0.05, 0.6), 'データ', COL.data], [P2H, S(t, 0.3, 0.85), 'パルス', COL.data]], tag: T('中の分かれ道＝ハブ') }, t); } },
+        { title: 'VPN ルーターで外へ', dur: 5400, text: 'VPN ルーターは、インターネットの中に「鍵つきの専用の道（VPN）」を作り、アグリゲーターのシステムとだけつなぐ。',
+          update: function (s, t) { pose(s, { on: OUT, hi: t < 0.5 ? ['vpn'] : ['ag'], run: [['va', 1]], pk: [[H2A, S(t, 0.1, 0.9), 'データ', COL.data]], tag: T('鍵つきの専用の道＝VPN') }, t); } },
+        { title: 'アグリゲーターと市場', dur: 5600, text: 'アグリゲーターは、たくさんの蓄電池をまとめて、市場に入札したり、計画を出したりする。いつ充電・放電するかを決めて、指令を出す。',
+          update: function (s, t) { pose(s, { on: AGG, hi: ['ag', 'mk'], run: [['am', 1]], pk: [[[[200, 42], [200, 49], [309, 49], [309, 42]], S(t, 0.1, 0.5), '入札'], [[[309, 42], [309, 49], [200, 49], [200, 42]], S(t, 0.55, 0.95), '結果']], tag: T('入札・計画・実績のやりとり') }, t); } },
+        { title: '指令が蓄電池を動かす', dur: 6400, text: '指令は VPN を通ってハブへ、アグリゲーターの箱から PCS へ届き、蓄電池が充電・放電する。PCS は「外の指令に従う設定」にしておく。',
+          update: function (s, t) { var k = S(t, 0.05, 0.8); pose(s, { on: AGG, hi: t > 0.8 ? ['bat'] : k > 0.55 ? ['gw', 'pcs'] : ['ag'], pk: [[CMD, k, '指令', COL.cmd]], soc: t > 0.8 ? 0.5 + 0.4 * S(t, 0.8, 1) : 0.5, sub: { bat: t > 0.8 ? '充電中（例）' : '' }, tag: T('指令＝電池を動かす') }, t); } },
+        { title: 'PCS に差していた部品', dur: 6000, text: 'PCS の資料では、SIM を入れる通信モジュールを PCS に差して使うことがある。PCS メーカーのクラウドとつながり、アプリで状態を見たり設定したりする。差していた基板の棒がこれかは要確認。',
+          update: function (s, t) { pose(s, { on: ALLV, dim: [], hi: t < 0.5 ? ['pcs'] : ['mc'], ring: [54, 106], ringR: 14, q: true, pk: [[[[54, 98], [50, 70], [62, 42]], t > 0.4 ? S(t, 0.45, 0.9) : -1, 'SIM']], tag: T('通信モジュール？（要確認）', true) }, t); K.show(s, 'c3-q', 1); } },
+        { title: '道は2つある', dur: 6400, text: '①アグリゲーターの道（VPN）は電池を「動かす」。②PCS メーカーの道（SIM）は「見る・設定する」。道を分けると、片方が狙われても、もう片方へ入りにくい。自分たちの遠隔監視がどちらの道かは要確認。',
+          update: function (s, t) { var a = t < 0.5; pose(s, { on: ALLV.concat(t > 0.7 ? [] : []), hi: a ? ['vpn', 'ag'] : ['mc'], run: a ? [['va', 1]] : [['rad', 1]], pk: [[CMD, a ? S(t, 0.05, 0.45) : -1, '①指令', COL.cmd], [[[54, 98], [50, 70], [62, 42]], a ? -1 : S(t, 0.55, 0.9), '②見る', COL.data]], tag: T(a ? '① 動かす道（VPN）' : '② 見る道（SIM）。監視はどちら？要確認', !a) }, t); } },
+        { title: '点検で線を抜くとき', dur: 5600, text: 'ハブ・VPN ルーター・アグリゲーターの箱・PCS の通信の線を抜くと、指令もデータも止まる。抜く前に、アグリゲーターや監視の担当への連絡が要るかを確かめる（要確認）。',
+          update: function (s, t) { var off = t > 0.35; pose(s, { on: off ? ALLV.filter(function (x) { return x !== 'gh' && x !== 'hv'; }) : ALLV, ng: off ? [234, 120] : null, ring: [234, 130], sub: off ? { ag: '届かない', gw: '指令が来ない' } : {}, tag: T(off ? '指令もデータも止まる' : '抜く前に連絡が要るか', true) }, t); } }
       ]
     };
   })();
