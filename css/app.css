@@ -833,3 +833,10 @@ body.immersive .fig-card { border: 0; padding: 0; background: transparent; }
 .add-form input[type=file] { padding: 10px; }
 .doc-link-form label { font-size: 14px; font-weight: 700; }
 .doc-links .btn.small { flex: none; min-width: 56px; min-height: 44px; }
+
+/* 最近見た・★（第2段階） */
+.quick { margin: 4px 0 14px; }
+.quick .group-title { margin-top: 10px; }
+.star-row { margin-top: 8px; }
+.star-btn { min-height: 44px; }
+.star-btn.on { color: var(--gold); border-color: var(--gold); }

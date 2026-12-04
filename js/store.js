@@ -11,7 +11,7 @@
 // ■ 識別番号（id）は一度決めたら変えない（#item-<id> のアドレスになり、SOLVIA からも開くため）。
 (function () {
   var KEY = 'gijutsugura.v1'; // 保存の名前は変えない（変えると今のデータが読めなくなる）
-  var SCHEMA = 7;
+  var SCHEMA = 8;
   var LISTS = ['shelves', 'fields', 'items', 'docs'];
   var memory = null;
   var persistent = true;
@@ -53,6 +53,8 @@
     // 4 → 5：場面（scenes：build 竣工 / annual 年次 / daily 日常 / trouble トラブル）。名前と分野から推測して付ける
     // 6 → 7：ごみ箱（trash：{ item, at }。30日で消える）
     6: function (d) { d.trash = d.trash || []; },
+    // 7 → 8：最近見た（recent：{ k:'item'|'doc', id, at }。新しい順・8件まで）と ★（stars：{ k, id }）
+    7: function (d) { d.recent = d.recent || []; d.stars = d.stars || []; },
     // 5 → 6：この現場の設備（site）と、保存した計画（plans）
     5: function (d) {
       d.site = d.site || window.GK_SITE_DEFAULT();

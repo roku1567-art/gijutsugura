@@ -97,12 +97,40 @@ var GK_APP_VERSION = '1.6';
     return '<p class="later"><span class="later-tag">準備中</span>' + esc(text) + '</p>';
   }
 
+  // ---- 最近見た・★（第2段階）----
+  // k：'item' 項目 / 'doc' 資料。消した記録は出さない（記録は残しておき、表示のときに外す）
+  function recOf(k, id) { return k === 'item' ? item(id) : doc(id); }
+  function noteSeen(k, id) {
+    data.recent = (data.recent || []).filter(function (r) { return !(r.k === k && r.id === id); });
+    data.recent.unshift({ k: k, id: id, at: new Date().toISOString() });
+    data.recent = data.recent.slice(0, 8);
+    window.GK_STORE.save(data);
+  }
+  function isStar(k, id) { return (data.stars || []).some(function (r) { return r.k === k && r.id === id; }); }
+  function starBtn(k, id) {
+    var on = isStar(k, id);
+    return '<button type="button" class="btn star-btn' + (on ? ' on' : '') + '" data-star="' + k + ':' + esc(id) + '" aria-pressed="' + on + '">' + (on ? '★ よく使う' : '☆ よく使うに入れる') + '</button>';
+  }
+  function quickRow(r) {
+    var x = recOf(r.k, r.id); if (!x) return '';
+    if (r.k === 'item') { var f = field(x.field); return '<a class="item-row" href="#item-' + esc(x.id) + '"><span class="item-main"><span class="item-name">' + esc(x.name) + '</span><span class="item-sum">' + esc(f ? shelf(f.shelf).name + ' ・ ' + f.name : '') + '</span></span></a>'; }
+    return '<a class="item-row" href="#doc-' + esc(x.id) + '"><span class="item-main"><span class="item-name"><span class="doc-kind' + (x.kind === '写真' ? ' photo' : '') + '">' + esc(x.kind) + '</span> ' + esc(x.name) + '</span><span class="item-sum">資料</span></span></a>';
+  }
+  function quickHtml() {
+    var st = (data.stars || []).filter(function (r) { return recOf(r.k, r.id); });
+    var rc = (data.recent || []).filter(function (r) { return recOf(r.k, r.id) && !isStar(r.k, r.id); }).slice(0, 4);
+    if (!st.length && !rc.length) return '';
+    return '<section class="quick" aria-label="よく使う・最近見た">' +
+      (st.length ? '<h2 class="group-title">★ よく使う</h2><div class="item-list">' + st.map(quickRow).join('') + '</div>' : '') +
+      (rc.length ? '<h2 class="group-title">最近見た</h2><div class="item-list">' + rc.map(quickRow).join('') + '</div>' : '') + '</section>';
+  }
+
   // ---- ホーム ----
   function renderHome() {
     var daily = shelf('daily'), general = shelf('general');
     var dailyFields = fieldsOf('daily');
     var html = '';
-    html += '<h1 class="sr-only">技術蔵 ホーム</h1>' + searchForm('home-q', '') +
+    html += '<h1 class="sr-only">技術蔵 ホーム</h1>' + searchForm('home-q', '') + quickHtml() +
       '<section class="scene-home" aria-label="場面"><h2 class="scene-h">いまの場面</h2>' + scenePicker('いまの場面') +
       (curScene ? '<p class="scene-note">' + esc(window.GK_SCENES.filter(function (x) { return x.id === curScene; })[0].note) + '</p>' : '') + '</section>' +
       window.GK_HAKONIWA.sceneHtml(curScene, hakoOpts());
@@ -238,7 +266,9 @@ var GK_APP_VERSION = '1.6';
     var f = field(it.field), s = shelf(f.shelf);
     var html = crumbs([[s.name, '#shelf-' + s.id], [f.name, '#field-' + f.id], [it.name, '']]);
     if (it.sample) html += '<p class="sample-banner" role="note"><b>見本・仮の内容</b>中身は確かめていない仮の文章です。現場で使う前に書き換えてください。</p>';
+    noteSeen('item', it.id);
     html += '<header class="item-head"><div class="item-title"><h1>' + esc(it.name) + '</h1><button type="button" class="btn edit-btn" data-edit-start>✎ 書き直す</button></div>' +
+      '<div class="star-row">' + starBtn('item', it.id) + '</div>' +
       '<div class="meta">' + badge(it.status) + (it.internal ? '<span class="mark-internal">社内の記録</span>' : '') + '<span class="updated">最終更新 ' + fmtDate(it.updated) + '</span></div>' +
       '<div class="freq-pick scene-item" role="group" aria-label="場面"><span class="aliases-label">場面</span>' + window.GK_SCENES.map(function (x) {
         var on = (it.scenes || []).indexOf(x.id) >= 0;
@@ -515,7 +545,8 @@ var GK_APP_VERSION = '1.6';
     var used = usedBy(id), f = d.equip && field(d.equip), tl = d.tool && window.GK_TOOLS.find(d.tool);
     var html = crumbs([['ホーム', '#home'], ['資料', '#docs'], [d.name, '']]);
     html += '<header class="page-head"><p class="page-kicker">資料 ・ ' + esc(catName(d.category)) + ' ・ ' + esc(d.kind) + '</p><h1>' + esc(d.name) + '</h1>' +
-      '<p class="page-note">登録日 ' + fmtDate(d.added) + (d.file ? ' ・ ' + fmtSize(d.file.size) : '') + '</p></header>';
+      '<p class="page-note">登録日 ' + fmtDate(d.added) + (d.file ? ' ・ ' + fmtSize(d.file.size) : '') + '</p><div class="star-row">' + starBtn('doc', d.id) + '</div></header>';
+    noteSeen('doc', d.id);
     html += '<div class="doc-viewer" id="doc-viewer">' + (d.file ? '<p class="muted">読み込んでいます…</p>' : '<p>ファイル本体はまだ登録されていません。</p><div class="btn-row"><label class="btn primary file-btn" for="doc-file">ファイルを選んで入れる</label><input class="sr-only" type="file" id="doc-file" accept="application/pdf,image/*"></div>') + '</div>';
     if (d.note) html += '<p class="memo">' + esc(d.note) + '</p>';
     html += '<dl class="kv doc-meta"><dt>設備・分野</dt><dd>' + (f ? '<a href="#field-' + esc(f.id) + '">' + esc(f.name) + '</a>' : '—') + '</dd><dt>道具</dt><dd>' + (tl ? '<a href="#tool-' + esc(tl.id) + '">' + esc(tl.name) + '</a>' : '—') + '</dd></dl>';
@@ -671,6 +702,7 @@ var GK_APP_VERSION = '1.6';
     html += '<section class="panel"><h2>書き出す（控えを取る）</h2><p class="muted">全体を1つのファイルにします（資料のファイル本体＝PDF・写真は入りません）。会社の情報（現場名・型番など）も全部入るので、保存先に気をつけてください（人と共有する場所に置かない）。</p>' +
       '<div class="btn-row" id="export-row"><button type="button" class="btn" data-export>書き出す</button></div>' +
       later('書き出したファイルを読み込んで元に戻す機能は、このあと作ります。') + '</section>';
+    html += '<section class="panel"><h2>最近見た</h2><p class="muted">ホームの「最近見た」の記録（' + (data.recent || []).length + '件）を消します。★はそのまま残ります。</p><div class="btn-row"><button type="button" class="btn" data-recent-clear>最近見たを消す</button></div></section>';
     html += '<section class="panel"><h2>見本データに戻す</h2><p class="muted">この端末の内容を消して、最初の見本2件に戻します。</p>' +
       '<div class="btn-row" id="reset-row"><button type="button" class="btn danger" data-reset="ask">見本データに戻す</button></div></section>';
     html += '<p class="foot">技術蔵 版 ' + GK_APP_VERSION + ' ・ データの形 ' + data.version + ' ・ 見本 ' + data.seedVersion + '</p>';
@@ -1262,6 +1294,18 @@ var GK_APP_VERSION = '1.6';
     }
     var eb = e.target.closest('[data-equip-open]');
     if (eb && hako) { hako.openById(eb.getAttribute('data-equip-open'), eb); return; }
+    var sb = e.target.closest('[data-star]');
+    if (sb) {
+      var sp = sb.getAttribute('data-star'), sk = sp.slice(0, sp.indexOf(':')), sid = sp.slice(sp.indexOf(':') + 1);
+      data.stars = data.stars || [];
+      if (isStar(sk, sid)) data.stars = data.stars.filter(function (r) { return !(r.k === sk && r.id === sid); });
+      else data.stars.push({ k: sk, id: sid });
+      window.GK_STORE.save(data);
+      sb.outerHTML = starBtn(sk, sid);
+      var nb = view.querySelector('[data-star="' + sp.replace(/"/g, '') + '"]'); if (nb) nb.focus();
+      return;
+    }
+    if (e.target.closest('[data-recent-clear]')) { data.recent = []; window.GK_STORE.save(data); renderConfig(); return; }
     var dul = e.target.closest('[data-doc-unlink]');
     if (dul) {
       var uid = (location.hash || '').replace(/^#doc-/, ''), uit = item(dul.getAttribute('data-doc-unlink'));
