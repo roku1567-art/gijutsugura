@@ -11,7 +11,7 @@
 // ■ 識別番号（id）は一度決めたら変えない（#item-<id> のアドレスになり、SOLVIA からも開くため）。
 (function () {
   var KEY = 'gijutsugura.v1'; // 保存の名前は変えない（変えると今のデータが読めなくなる）
-  var SCHEMA = 8;
+  var SCHEMA = 9;
   var LISTS = ['shelves', 'fields', 'items', 'docs'];
   var memory = null;
   var persistent = true;
@@ -55,6 +55,16 @@
     6: function (d) { d.trash = d.trash || []; },
     // 7 → 8：最近見た（recent：{ k:'item'|'doc', id, at }。新しい順・8件まで）と ★（stars：{ k, id }）
     7: function (d) { d.recent = d.recent || []; d.stars = d.stars || []; },
+    // 8 → 9：連絡先（contacts：{ id, kind, name, tel, note }）。保存した計画に見積もり・天気の条件・比べる値を足す
+    8: function (d) {
+      d.contacts = d.contacts || [];
+      (d.plans || []).forEach(function (pp) {
+        var ex = window.GK_PLAN_EXTRAS(pp.scene, pp.steps || []);
+        if (!pp.est) pp.est = ex.est;
+        if (pp.weather == null) pp.weather = ex.weather;
+        if (!pp.compare) pp.compare = ex.compare;
+      });
+    },
     // 5 → 6：この現場の設備（site）と、保存した計画（plans）
     5: function (d) {
       d.site = d.site || window.GK_SITE_DEFAULT();

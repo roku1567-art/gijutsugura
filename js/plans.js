@@ -84,6 +84,33 @@
     trouble: ['tester', 'clamp', 'detector', 'thermo']
   };
 
+  // 竣工・前回と「比べる値」の見本。技術蔵は何を比べるかだけを持ち、値そのものは SOLVIA の点検記録で見る
+  var COMPARE_BY_TOOL = {
+    megger: { name: '絶縁抵抗', where: '回路ごと（交流側・直流側など）', unit: 'MΩ' },
+    earth: { name: '接地抵抗', where: '接地極ごと', unit: 'Ω' },
+    elb: { name: '漏電ブレーカーの動作電流・動作時間', where: 'ブレーカーごと', unit: 'mA・s' },
+    clamp: { name: '漏れ電流', where: '回路ごと', unit: 'mA' },
+    irthermo: { name: '端子の温度', where: '決めた所', unit: '℃' },
+    relay: { name: 'OCR・DGR の動作値・動作時間', where: '継電器ごと', unit: '' }
+  };
+  var COMPARE_BY_STEP = { a12: { name: '変圧器の絶縁抵抗', where: '3か所（一次と大地・二次と大地・一次と二次）', unit: 'MΩ' } };
+  // 天気の条件の見本（要確認）
+  var WEATHER = {
+    annual: '雨の日・設備が濡れているときは、絶縁抵抗を測らない（値が狂う）。延期するかの決め方は要確認',
+    build: '雨の日・設備が濡れているときは、絶縁抵抗を測らない（値が狂う）。延期するかの決め方は要確認',
+    daily: '雷が鳴っているときは外の見回りをしない（要確認）',
+    trouble: ''
+  };
+  // 保存する計画に足す欄：見積もり・天気の条件・比べる値
+  window.GK_PLAN_EXTRAS = function (scene, steps) {
+    var cmp = [], seen = {};
+    if (scene !== 'trouble') steps.forEach(function (s) {
+      var list = (COMPARE_BY_STEP[s.id] ? [COMPARE_BY_STEP[s.id]] : []).concat((s.tools || []).map(function (t) { return COMPARE_BY_TOOL[t]; }));
+      list.forEach(function (c) { if (c && !seen[c.name]) { seen[c.name] = 1; cmp.push({ name: c.name, where: c.where, unit: c.unit }); } });
+    });
+    return { est: { time: '', people: '', outage: '' }, weather: WEATHER[scene] || '', compare: cmp };
+  };
+
   // この現場の設備で、計画を組み立てる
   window.GK_PLAN_BUILD = function (scene, site) {
     var steps = (window.GK_PLANS[scene] || []).filter(function (s) { return !(s.needs || []).some(function (n) { return !site[n]; }); });

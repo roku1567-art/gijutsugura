@@ -766,17 +766,113 @@ var GK_APP_VERSION = '1.6';
     }
     view.innerHTML = html;
   }
+  // 保存した計画（第2段階：書き直し・見積もり・天気・比べる値・連絡先）
+  var planEditId = null, planTimer = null;
+  var CONTACT_KINDS = ['電力会社', 'アグリゲーター', 'メーカーの窓口', '社内', 'そのほか'];
+  function planOf(id) { return (data.plans || []).filter(function (x) { return x.id === id; })[0]; }
+  function planFill(pp) { // 古い計画にも欄をそろえる
+    var ex = window.GK_PLAN_EXTRAS(pp.scene, pp.steps || []);
+    if (!pp.est) pp.est = ex.est; if (pp.weather == null) pp.weather = ex.weather; if (!pp.compare) pp.compare = ex.compare;
+    return pp;
+  }
+  function telHref(t) { var n = String(t || '').replace(/[^0-9+]/g, ''); return n ? 'tel:' + n : ''; }
+  function contactsHtml(pp) {
+    var cs = data.contacts || [];
+    if (!cs.length) return '<p class="muted">連絡先はまだありません。</p><a class="btn more-link" href="#contacts">連絡先を入れる</a>';
+    return '<ul class="contact-list">' + CONTACT_KINDS.map(function (k) {
+      return cs.filter(function (c) { return (CONTACT_KINDS.indexOf(c.kind) >= 0 ? c.kind : 'そのほか') === k; }).map(function (c) {
+        var key = 'c:' + c.id, on = pp && !!pp.checks[key], th = telHref(c.tel);
+        return '<li class="contact' + (on ? ' on' : '') + '">' + (pp ? '<label class="contact-check"><input type="checkbox" data-plan-check="my:' + esc(pp.id) + ':' + esc(key) + '"' + (on ? ' checked' : '') + '><span>連絡した</span></label>' : '') +
+          '<span class="contact-main"><span class="contact-kind">' + esc(c.kind) + '</span><b>' + esc(c.name) + '</b>' + (c.note ? '<small>' + esc(c.note) + '</small>' : '') + '</span>' +
+          (th ? '<a class="btn contact-tel" href="' + esc(th) + '">' + esc(c.tel) + '</a>' : '') + '</li>';
+      }).join('');
+    }).join('') + '</ul>' + (pp ? '<a class="btn more-link" href="#contacts">連絡先を足す・直す</a>' : '');
+  }
   function renderMyPlan(id) {
-    var pp = (data.plans || []).filter(function (x) { return x.id === id; })[0];
+    var pp = planOf(id);
     if (!pp) return renderMissing();
-    var n = pp.steps.filter(function (st) { return pp.checks[st.id]; }).length;
+    planFill(pp);
+    if (planEditId === id) return renderPlanEditor(pp);
+    var n = pp.steps.filter(function (st) { return pp.checks[st.id]; }).length, e = pp.est;
+    var estRows = [['所要時間の目安', e.time], ['人数', e.people], ['停電する時間', e.outage]].filter(function (r) { return r[1]; });
     view.innerHTML = crumbs([['ホーム', '#home'], ['計画づくり', '#plan'], [pp.title, '']]) +
-      '<header class="page-head"><p class="page-kicker">保存した計画 ・ ' + window.GK_SCENE_NAME[pp.scene] + '</p><h1>' + esc(pp.title) + '</h1>' +
-      '<p class="page-note">設備：' + esc(window.GK_SITE_EQUIP.filter(function (e) { return pp.site[e.id]; }).map(function (e) { return e.name; }).join('・')) + '</p></header>' +
+      '<header class="page-head"><p class="page-kicker">保存した計画 ・ ' + window.GK_SCENE_NAME[pp.scene] + (pp.date ? ' ・ ' + fmtDate(pp.date) : '') + '</p><div class="item-title"><h1>' + esc(pp.title) + '</h1><button type="button" class="btn edit-btn" data-plan-edit>✎ 書き直す</button></div>' +
+      '<p class="page-note">設備：' + esc(window.GK_SITE_EQUIP.filter(function (x) { return pp.site[x.id]; }).map(function (x) { return x.name; }).join('・')) + '</p></header>' +
       '<p class="plan-progress"><b>' + n + ' / ' + pp.steps.length + '</b> 工程すみ（チェックはこの端末に保存されます）</p>' +
+      '<section class="panel"><h2>見積もり</h2>' + (estRows.length ? '<dl class="kv">' + estRows.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' : '<p class="muted">まだ入っていません。「✎ 書き直す」から、所要時間・人数・停電する時間を入れられます。</p>') + '</section>' +
+      (pp.weather ? '<section class="panel"><h2>天気の条件</h2><p class="caution"><span class="caution-mark" aria-hidden="true">!</span>' + esc(pp.weather) + '</p></section>' : '') +
+      '<section class="panel"><h2>連絡先</h2>' + contactsHtml(pp) + '</section>' +
       '<section class="panel"><h2>流れ</h2><ol class="steps">' + pp.steps.map(function (st, i) { return planStepHtml(st, i, pp.checks[st.id], 'my:' + pp.id + ':' + st.id); }).join('') + '</ol></section>' +
       '<section class="panel"><h2>持ち物</h2>' + packHtml(pp.tools, pp.checks, 'my:' + pp.id + ':') + '</section>' +
+      (pp.compare.length ? '<section class="panel"><h2>竣工・前回と比べる値</h2><p class="muted small">値そのものは SOLVIA の点検記録で見ます。ここは「何を比べるか」の一覧です。</p><table class="cmp-table"><thead><tr><th>比べる値</th><th>どこを</th><th>単位</th></tr></thead><tbody>' +
+        pp.compare.map(function (c) { return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.where) + '</td><td>' + esc(c.unit) + '</td></tr>'; }).join('') + '</tbody></table></section>' : '') +
       '<div class="btn-row" id="plan-del-row"><button type="button" class="btn danger" data-plan-del="ask">この計画を消す</button></div>';
+  }
+  function renderPlanEditor(pp) {
+    var e = pp.est;
+    function inp(f, label, val, ph, type) { return '<div class="ed-field"><label for="pe-' + f.replace('.', '-') + '">' + label + '</label><input id="pe-' + f.replace('.', '-') + '" data-pf="' + f + '"' + (type ? ' type="' + type + '"' : '') + ' value="' + esc(val || '') + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '></div>'; }
+    function b(act, i, text, cls, label) { return '<button type="button" class="btn ' + (cls || '') + '" data-pe="' + act + '"' + (i != null ? ' data-i="' + i + '"' : '') + (label ? ' aria-label="' + label + '"' : '') + '>' + text + '</button>'; }
+    view.innerHTML = crumbs([['ホーム', '#home'], ['計画づくり', '#plan'], [pp.title, '']]) +
+      '<div class="ed-bar" role="status"><b>書き直し中</b><span id="ed-saved" class="ed-saved">入力すると自動で保存します</span>' + b('done', null, '終える', 'primary') + '</div>' +
+      '<div class="ed" data-plan-editor>' +
+      '<section class="panel"><h2>基本</h2>' + inp('title', '計画の名前', pp.title) + inp('date', '予定日', pp.date, '', 'date') + '</section>' +
+      '<section class="panel"><h2>見積もり</h2>' + inp('est.time', '所要時間の目安', e.time, '例 半日') + inp('est.people', '人数', e.people, '例 2人') + inp('est.outage', '停電する時間', e.outage, '例 9時〜12時') + '</section>' +
+      '<section class="panel"><h2>天気の条件</h2><div class="ed-field"><label for="pe-weather">雨のとき延期するか など</label><textarea id="pe-weather" data-pf="weather" rows="3">' + esc(pp.weather) + '</textarea></div></section>' +
+      '<section class="panel"><h2>流れ</h2><ol class="ed-rows">' + pp.steps.map(function (st, i) {
+        return '<li class="ed-row" data-pstep-i="' + i + '"><div class="ed-rowhead"><b>' + (i + 1) + '</b><span class="ed-move">' +
+          b('step-up', i, '↑', '', (i + 1) + '番目を上へ') + b('step-down', i, '↓', '', (i + 1) + '番目を下へ') + b('step-del', i, '消す', 'danger', (i + 1) + '番目を消す') + '</span></div>' +
+          '<label>工程の名前<input data-psf="title" value="' + esc(st.title) + '"></label>' +
+          '<label>中身<textarea data-psf="detail" rows="2">' + esc(st.detail) + '</textarea></label>' +
+          '<label>注意（なければ空）<input data-psf="caution" value="' + esc(st.caution || '') + '"></label></li>';
+      }).join('') + '</ol>' + b('step-add', null, '＋ 工程を足す') + '</section>' +
+      '<section class="panel"><h2>竣工・前回と比べる値</h2><p class="muted small">値そのものは SOLVIA の点検記録で見ます。ここは「何を比べるか」だけを書きます。</p><div class="ed-rows">' + pp.compare.map(function (c, i) {
+        return '<div class="ed-row" data-pcmp-i="' + i + '"><div class="ed-rowhead"><b>' + (i + 1) + '</b><span class="ed-move">' + b('cmp-del', i, '消す', 'danger', '比べる値' + (i + 1) + 'を消す') + '</span></div>' +
+          '<div class="ed-grid"><label class="wide">比べる値<input data-pcf="name" value="' + esc(c.name) + '"></label><label>どこを<input data-pcf="where" value="' + esc(c.where) + '"></label><label>単位<input data-pcf="unit" value="' + esc(c.unit) + '"></label></div></div>';
+      }).join('') + '</div>' + b('cmp-add', null, '＋ 比べる値を足す') + '</section>' +
+      '<div class="btn-row">' + b('done', null, '書き直しを終える', 'primary') + '</div></div>';
+  }
+  function readPlanEditor(pp) {
+    var root = view.querySelector('[data-plan-editor]'); if (!root) return;
+    root.querySelectorAll('[data-pf]').forEach(function (el) {
+      var f = el.getAttribute('data-pf'), v = el.value;
+      if (f.indexOf('est.') === 0) pp.est[f.slice(4)] = v; else if (f === 'title') { if (v.trim()) pp.title = v.trim(); } else pp[f] = v;
+    });
+    root.querySelectorAll('[data-pstep-i]').forEach(function (row) {
+      var st = pp.steps[+row.getAttribute('data-pstep-i')]; if (!st) return;
+      row.querySelectorAll('[data-psf]').forEach(function (el) { st[el.getAttribute('data-psf')] = el.value; });
+    });
+    root.querySelectorAll('[data-pcmp-i]').forEach(function (row) {
+      var c = pp.compare[+row.getAttribute('data-pcmp-i')]; if (!c) return;
+      row.querySelectorAll('[data-pcf]').forEach(function (el) { c[el.getAttribute('data-pcf')] = el.value; });
+    });
+  }
+  function flushPlanEdit() {
+    clearTimeout(planTimer); planTimer = null;
+    var pp = planEditId && planOf(planEditId); if (!pp) return;
+    readPlanEditor(pp); window.GK_STORE.save(data);
+    var st = document.getElementById('ed-saved');
+    if (st) { var d = new Date(); st.textContent = '保存しました ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); st.classList.add('ok-text'); }
+  }
+  // ---- 連絡先 ----
+  function renderContacts() {
+    var cs = data.contacts || [];
+    function form(c, attr) {
+      return '<form class="add-form" ' + attr + '><div class="ed-field"><label>種類<select name="kind">' + CONTACT_KINDS.map(function (k) { return '<option' + (c.kind === k ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></label></div>' +
+        '<div class="ed-field"><label>名前（会社・窓口など）<input name="cname" required value="' + esc(c.name || '') + '"></label></div>' +
+        '<div class="ed-field"><label>電話<input name="tel" type="tel" inputmode="tel" value="' + esc(c.tel || '') + '"></label></div>' +
+        '<div class="ed-field"><label>メモ（受付の時間など）<input name="note" value="' + esc(c.note || '') + '"></label></div>' +
+        '<div class="btn-row"><button type="submit" class="btn primary">' + (c.id ? '保存する' : '足す') + '</button></div></form>';
+    }
+    var html = crumbs([['ホーム', '#home'], ['連絡先', '']]) +
+      '<header class="page-head"><h1>連絡先</h1><p class="page-note">電力会社・アグリゲーター・メーカーの窓口など。計画のページで「連絡した」に印を付けられます。</p></header>' +
+      '<p class="sample-note">会社の情報です。この端末の中だけに置きます。「書き出す」の控えには入るので、控えの置き場所に気をつけてください。</p>';
+    html += '<section class="panel"><h2>一覧（' + cs.length + '件）</h2>' + (cs.length ? contactsHtml(null) : '<p class="muted">まだありません。</p>') + '</section>';
+    if (cs.length) html += '<section class="panel"><h2>書き直す・消す</h2>' + cs.map(function (c) {
+      return '<details class="sec"><summary><span class="sec-title">' + esc(c.kind + '：' + c.name) + '</span><span class="sec-chev" aria-hidden="true"></span></summary><div class="sec-body">' + form(c, 'data-contact-save="' + esc(c.id) + '"') +
+        '<div class="btn-row" data-contact-delrow="' + esc(c.id) + '"><button type="button" class="btn danger" data-contact-del="' + esc(c.id) + '">消す</button></div></div></details>';
+    }).join('') + '</section>';
+    html += '<section class="panel"><h2>連絡先を足す</h2>' + form({ kind: '電力会社' }, 'data-contact-save=""') + '</section>';
+    view.innerHTML = html;
   }
   // ---- 場面ごとの一覧 ----
   function renderScene(id) {
@@ -907,6 +1003,7 @@ var GK_APP_VERSION = '1.6';
     if (navStack.length > 1 && navStack[navStack.length - 2] === cur) navStack.pop(); else if (navStack[navStack.length - 1] !== cur) navStack.push(cur);
     document.getElementById('back-btn').hidden = cur === '#home';
     if (editId) { flushEdit(); if (h !== 'item-' + editId) editId = null; }
+    if (planEditId) { flushPlanEdit(); if (h !== 'myplan-' + planEditId) planEditId = null; }
     if (curHash && curHash.indexOf('#zukan-') !== 0 && curHash !== '#' + h) prevHash = curHash;
     curHash = '#' + h;
     document.body.classList.toggle('immersive', /^zukan-./.test(h));
@@ -927,6 +1024,7 @@ var GK_APP_VERSION = '1.6';
     else if (h === 'howto') renderHowtoList();
     else if (h === 'plan') renderPlan();
     else if (h === 'docs') renderDocs();
+    else if (h === 'contacts') renderContacts();
     else if (/^docs-add/.test(h)) { renderDocAdd(h.slice(9)); }
     else {
       var i = h.indexOf('-'), kind = h.slice(0, i), id = h.slice(i + 1);
@@ -972,6 +1070,12 @@ var GK_APP_VERSION = '1.6';
     clearTimeout(saveTimer); saveTimer = setTimeout(flushEdit, 500);
   }
   view.addEventListener('input', onEditInput);
+  function onPlanInput(e) {
+    if (!planEditId || !e.target.closest('[data-plan-editor]')) return;
+    var st = document.getElementById('ed-saved'); if (st) { st.textContent = '保存しています…'; st.classList.remove('ok-text'); }
+    clearTimeout(planTimer); planTimer = setTimeout(flushPlanEdit, 500);
+  }
+  view.addEventListener('input', onPlanInput);
   // 資料：ファイルを選んだとき
   view.addEventListener('change', function (e) {
     if (e.target.id === 'dm-file' && e.target.files[0]) {
@@ -992,6 +1096,7 @@ var GK_APP_VERSION = '1.6';
   });
   view.addEventListener('change', function (e) {
     if (editId && e.target.closest('[data-editor]')) { onEditInput(e); return; }
+    if (planEditId && e.target.closest('[data-plan-editor]')) { onPlanInput(e); return; }
     var pk = e.target.getAttribute('data-plan-check');
     if (pk) {
       var on = e.target.checked, m = pk.match(/^my:([^:]+):(.+)$/);
@@ -1101,6 +1206,18 @@ var GK_APP_VERSION = '1.6';
   });
 
   view.addEventListener('submit', function (e) {
+    // 連絡先を足す・書き直す
+    var cf = e.target.closest('[data-contact-save]');
+    if (cf) {
+      e.preventDefault();
+      var cidv = cf.getAttribute('data-contact-save'), g = function (n) { return cf.elements[n].value.trim(); };
+      if (!g('cname')) return;
+      data.contacts = data.contacts || [];
+      var c = cidv ? data.contacts.filter(function (x) { return x.id === cidv; })[0] : null;
+      if (!c) { c = { id: 'c' + Date.now().toString(36) }; data.contacts.push(c); }
+      c.kind = g('kind'); c.name = g('cname'); c.tel = g('tel'); c.note = g('note');
+      window.GK_STORE.save(data); renderContacts(); return;
+    }
     // 資料を登録
     var dfm = e.target.closest('[data-doc-add]');
     if (dfm) {
@@ -1176,10 +1293,45 @@ var GK_APP_VERSION = '1.6';
       pl.steps.forEach(function (st) { if (planChecks[curScene + ':' + st.id]) checks[st.id] = true; });
       pl.tools.forEach(function (t) { if (planChecks[curScene + ':tool:' + t]) checks['tool:' + t] = true; });
       data.plans = data.plans || [];
+      var psteps = JSON.parse(JSON.stringify(pl.steps));
+      psteps.forEach(function (st) { // 名前の頭でつながる項目も、項目の id で持つ（SOLVIA に渡すとき用）
+        st.items = (st.items || []).slice();
+        data.items.forEach(function (it) { if ((st.names || []).some(function (n) { return it.name.indexOf(n) === 0; }) && st.items.indexOf(it.id) < 0) st.items.push(it.id); });
+      });
+      var ex = window.GK_PLAN_EXTRAS(curScene, psteps);
       data.plans.push({ id: id, scene: curScene, title: window.GK_SCENE_NAME[curScene] + 'の計画 ' + todayStr(), date: todayStr(),
-        site: JSON.parse(JSON.stringify(data.site)), steps: JSON.parse(JSON.stringify(pl.steps)), tools: pl.tools.slice(), checks: checks });
+        site: JSON.parse(JSON.stringify(data.site)), steps: psteps, tools: pl.tools.slice(), checks: checks, est: ex.est, weather: ex.weather, compare: ex.compare });
       window.GK_STORE.save(data); location.hash = '#myplan-' + id; return;
     }
+    if (e.target.closest('[data-plan-edit]')) { planEditId = (location.hash || '').replace(/^#myplan-/, ''); route(); return; }
+    var pe = e.target.closest('[data-pe]');
+    if (pe && planEditId) {
+      var ppe = planOf(planEditId), pa = pe.getAttribute('data-pe'), pi = +pe.getAttribute('data-i');
+      if (!ppe) return;
+      readPlanEditor(ppe);
+      if (pa === 'done') { window.GK_STORE.save(data); planEditId = null; route(); return; }
+      var pfocus = null;
+      if (pa === 'step-add') { ppe.steps.push({ id: 'u' + Date.now().toString(36), title: '', detail: '', caution: '' }); pfocus = '[data-pstep-i="' + (ppe.steps.length - 1) + '"] [data-psf="title"]'; }
+      else if (pa === 'step-up' && pi > 0) { ppe.steps.splice(pi - 1, 0, ppe.steps.splice(pi, 1)[0]); pfocus = '[data-pstep-i="' + (pi - 1) + '"] [data-pe="step-up"]'; }
+      else if (pa === 'step-down' && pi < ppe.steps.length - 1) { ppe.steps.splice(pi + 1, 0, ppe.steps.splice(pi, 1)[0]); pfocus = '[data-pstep-i="' + (pi + 1) + '"] [data-pe="step-down"]'; }
+      else if (pa === 'step-del') { var gone = ppe.steps.splice(pi, 1)[0]; if (gone) delete ppe.checks[gone.id]; }
+      else if (pa === 'cmp-add') { ppe.compare.push({ name: '', where: '', unit: '' }); pfocus = '[data-pcmp-i="' + (ppe.compare.length - 1) + '"] [data-pcf="name"]'; }
+      else if (pa === 'cmp-del') ppe.compare.splice(pi, 1);
+      window.GK_STORE.save(data);
+      var py = window.scrollY; renderPlanEditor(ppe); window.scrollTo(0, py);
+      var ps = document.getElementById('ed-saved'); if (ps) { ps.textContent = '保存しました'; ps.classList.add('ok-text'); }
+      if (pfocus) { var pf = view.querySelector(pfocus); if (pf) pf.focus(); }
+      return;
+    }
+    var cdel = e.target.closest('[data-contact-del]');
+    if (cdel) {
+      var cid = cdel.getAttribute('data-contact-del');
+      if (!cdel.hasAttribute('data-yes')) { cdel.closest('[data-contact-delrow]').innerHTML = '<span class="confirm-text">消しますか？</span><button type="button" class="btn danger" data-contact-del="' + esc(cid) + '" data-yes>消す</button><button type="button" class="btn" data-contact-no>やめる</button>'; return; }
+      data.contacts = (data.contacts || []).filter(function (c) { return c.id !== cid; });
+      (data.plans || []).forEach(function (pp) { delete pp.checks['c:' + cid]; });
+      window.GK_STORE.save(data); renderContacts(); return;
+    }
+    if (e.target.closest('[data-contact-no]')) { renderContacts(); return; }
     var pd = e.target.closest('[data-plan-del]');
     if (pd) {
       var step = pd.getAttribute('data-plan-del'), pid = (location.hash || '').replace(/^#myplan-/, '');
