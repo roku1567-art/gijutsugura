@@ -142,7 +142,7 @@ window.GK_SEED = function () {
         updated: today
       }
     ],
-    // 資料のファイル本体は第2段階で登録できるようにする。今は名前だけの見本。
+    // 資料の見本（名前だけ）。ファイル本体は「資料」のページで、この端末の中に置く（js/files.js）。
     // equip＝どの設備の資料か（分野のid）、category＝資料の種類（spec 仕様・設備情報 / manual 取扱説明書 / drawing 図面・結線図 / setting 通信設定 / protection 保護装置）、tool＝どの道具の資料か
     docs: [
       { id: 'doc-pcs-manual', name: 'PCS取扱説明書（見本）', kind: 'PDF', equip: 'pcs', category: 'manual', file: null, added: today },

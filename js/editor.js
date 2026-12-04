@@ -70,6 +70,16 @@
           '<div class="ed-grid"><label class="wide">出どころのリンク（https://…）<input data-cf="url" inputmode="url" value="' + esc(cs.url) + '"></label>' +
           '<label>調べた日<input type="date" data-cf="checkedOn" value="' + esc(cs.checkedOn || '') + '"></label></div></div>';
       }).join('') + '</div>' + btn('case-add', null, '＋ 事例を足す') + '</section>';
+      // 元資料（資料のページで登録した PDF・写真とつなぐ）
+      h += '<section class="panel"><h2>元資料</h2><div class="ed-rows">' + (it.sources || []).map(function (r, i) {
+        return '<div class="ed-row" data-src-i="' + i + '"><div class="ed-rowhead"><b>' + (i + 1) + '</b><span class="ed-move">' + btn('src-del', i, '外す', 'danger', '元資料' + (i + 1) + 'を外す') + '</span></div>' +
+          '<div class="ed-grid"><label class="wide">資料<select data-rf="doc"><option value="">（選ぶ）</option>' + (ctx.docs || []).map(function (d) {
+            return '<option value="' + esc(d.id) + '"' + (d.id === r.doc ? ' selected' : '') + '>' + esc(d.name) + '</option>';
+          }).join('') + (r.doc && !(ctx.docs || []).some(function (d) { return d.id === r.doc; }) ? '<option value="' + esc(r.doc) + '" selected>（見つからない資料）</option>' : '') + '</select></label>' +
+          '<label class="wide">ページ（なくてよい）<input data-rf="pages" value="' + esc(r.pages || '') + '" placeholder="例 12〜15"></label></div>' +
+          (!r.doc && r.text ? '<p class="muted small">もとの書き方：' + esc(r.text) + '</p>' : '') + '</div>';
+      }).join('') + '</div><div class="btn-row">' + btn('src-add', null, '＋ 資料をつなぐ') +
+        '<a class="btn" href="#docs-add-' + esc(it.id) + '">新しい資料を登録してつなぐ</a></div></section>';
       // メモ
       h += '<section class="panel"><h2>メモ</h2>' + area('memo', 'メモ', esc(it.memo || ''), 4) + '</section>';
       // ごみ箱
@@ -93,6 +103,10 @@
       root.querySelectorAll('[data-val-i]').forEach(function (row) {
         var x = it.values[+row.getAttribute('data-val-i')]; if (!x) return;
         row.querySelectorAll('[data-vf]').forEach(function (e) { var k = e.getAttribute('data-vf'); x[k] = k === 'checkedOn' ? (e.value || null) : e.value; });
+      });
+      root.querySelectorAll('[data-src-i]').forEach(function (row) {
+        var x = it.sources[+row.getAttribute('data-src-i')]; if (!x) return;
+        x.doc = row.querySelector('[data-rf="doc"]').value || x.doc || ''; x.pages = row.querySelector('[data-rf="pages"]').value;
       });
       root.querySelectorAll('[data-case-i]').forEach(function (row) {
         var x = it.cases[+row.getAttribute('data-case-i')]; if (!x) return;

@@ -817,3 +817,19 @@ body.immersive .fig-card { border: 0; padding: 0; background: transparent; }
 
 /* 動きで見る：まとまりの見出し */
 .howto-group { font-size: 15px; margin: 10px 2px 0; color: var(--ink-dim); }
+
+/* 資料（第2段階） */
+.doc-kind.photo { background: #2f7d6a; }
+.doc-img { display: block; max-width: 100%; height: auto; border-radius: 8px; margin: 0 auto 10px; }
+.doc-pdf { display: block; width: 100%; height: 60vh; border: 0; border-radius: 8px; background: #fff; margin-bottom: 6px; }
+.doc-viewer .btn-row { margin-top: 8px; }
+.doc-meta { margin: 12px 0; }
+.doc-links { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.doc-links li { display: flex; gap: 8px; align-items: stretch; }
+.doc-links .item-row { flex: 1; min-width: 0; }
+.doc-link-form { display: grid; gap: 6px; }
+.doc-link-form select, .doc-link-form input { width: 100%; }
+.add-form textarea, .doc-link-form select, .doc-link-form input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; }
+.add-form input[type=file] { padding: 10px; }
+.doc-link-form label { font-size: 14px; font-weight: 700; }
+.doc-links .btn.small { flex: none; min-width: 56px; min-height: 44px; }

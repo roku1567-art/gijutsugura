@@ -1,6 +1,6 @@
 // 技術蔵：画面の行き来と、まとめページの表示。
-var GK_APP_VERSION = '1.5';
-// 画面のアドレス：#home / #shelf-<棚> / #field-<分野> / #item-<項目> / #doc-<資料> / #search / #add / #config
+var GK_APP_VERSION = '1.6';
+// 画面のアドレス：#home / #shelf-<棚> / #field-<分野> / #item-<項目> / #docs / #docs-add(-<項目>) / #doc-<資料> / #search / #add / #config
 (function () {
   var data = window.GK_STORE.load();
   var ICON = window.GK_ICONS;
@@ -143,7 +143,7 @@ var GK_APP_VERSION = '1.5';
 
     html += '<div class="stats">' +
       '<a class="stat" href="#shelf-daily"><span class="stat-label">項目</span><span class="stat-num">' + data.items.length + '</span><span class="stat-unit">件</span></a>' +
-      '<a class="stat" href="#config"><span class="stat-label">資料</span><span class="stat-num">' + data.docs.length + '</span><span class="stat-unit">冊</span></a>' +
+      '<a class="stat" href="#docs"><span class="stat-label">資料</span><span class="stat-num">' + data.docs.length + '</span><span class="stat-unit">冊</span></a>' +
       '</div>';
     html += '<p class="foot">この端末に保存 ・ AI 未接続</p>';
     view.innerHTML = html;
@@ -188,6 +188,8 @@ var GK_APP_VERSION = '1.5';
     if (list.some(function (x) { return x.freq; })) html += '<p class="hint">よく起きる度合いが「多い」項目から順に並べています。</p>';
     html += sceneBanner();
     html += '<a class="btn more-link add-link" href="#add-' + f.id + '">＋ この分野に項目を追加</a>';
+    var fdocs = data.docs.filter(function (d) { return d.equip === f.id; });
+    if (fdocs.length) html += '<details class="sec"><summary><span class="sec-title">この分野の資料</span><span class="sec-count">' + fdocs.length + '</span><span class="sec-chev" aria-hidden="true"></span></summary><div class="sec-body"><ul class="sources">' + fdocs.map(docRow).join('') + '</ul></div></details>';
     if (!list.length && all.length) {
       html += '<div class="empty"><p>「' + window.GK_SCENE_NAME[curScene] + '」の場面の項目は、この分野にはありません（全部で' + all.length + '件）。</p></div>';
     } else if (!list.length) {
@@ -227,7 +229,7 @@ var GK_APP_VERSION = '1.5';
     data.shelves.slice().sort(byOrder).forEach(function (sh) { fieldsOf(sh.id).forEach(function (x) { fl.push({ id: x.id, name: x.name, shelfName: sh.name }); }); });
     view.innerHTML = crumbs([[s.name, '#shelf-' + s.id], [f.name, '#field-' + f.id], [it.name, '']]) +
       '<header class="item-head"><h1>' + esc(it.name) + '</h1></header>' +
-      window.GK_EDITOR.html(it, { fields: fl, tools: window.GK_TOOLS.TOOLS.map(function (t) { return { id: t.id, name: t.name }; }) });
+      window.GK_EDITOR.html(it, { fields: fl, tools: window.GK_TOOLS.TOOLS.map(function (t) { return { id: t.id, name: t.name }; }), docs: data.docs.map(function (d) { return { id: d.id, name: d.name }; }) });
   }
   function renderItem(id) {
     var it = item(id);
@@ -347,7 +349,8 @@ var GK_APP_VERSION = '1.5';
     }
 
     // 元資料（資料の記録につながっていれば開ける）
-    if (it.sources.length) {
+    if (!it.sources.length) add(section('sources', '元資料', 0, '<p class="muted">まだつながっている資料はありません。「✎ 書き直す」の「元資料」からつなげます。</p><a class="btn more-link" href="#docs-add-' + esc(it.id) + '">＋ 資料を登録してつなぐ</a>', false));
+    else {
       add(section('sources', '元資料', it.sources.length, '<ul class="sources">' + it.sources.map(function (r) {
         var d = r.doc && doc(r.doc);
         var inner = '<span class="doc-kind">' + esc(d ? d.kind : '資料') + '</span><span class="doc-name">' + esc(d ? d.name : (r.text || '見つからない資料')) + '</span>' +
@@ -431,22 +434,140 @@ var GK_APP_VERSION = '1.5';
     start();
   }
 
-  // ---- 資料 ----
+  // ---- 資料（第2段階）----
+  // 記録（名前・種類・つながり）は data.docs、ファイル本体は GK_FILES（この端末の中だけ）。
+  var DOC_CATS = [['manual', '取扱説明書'], ['drawing', '図面・結線図'], ['spec', '仕様・設備情報'], ['setting', '通信の設定'], ['protection', '保護装置'], ['photo', '現場の写真'], ['other', 'そのほか']];
+  function catName(c) { var x = DOC_CATS.filter(function (k) { return k[0] === c; })[0]; return x ? x[1] : 'そのほか'; }
+  var blobUrls = [];
+  function freeBlobs() { blobUrls.forEach(function (u) { URL.revokeObjectURL(u); }); blobUrls = []; }
+  function fmtSize(n) { return n == null ? '' : n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + 'KB' : (n / 1024 / 1024).toFixed(1) + 'MB'; }
+  function fieldOptions(sel, empty) {
+    var h = empty ? '<option value="">' + esc(empty) + '</option>' : '';
+    data.shelves.slice().sort(byOrder).forEach(function (sh) {
+      h += '<optgroup label="' + esc(sh.name) + '">' + fieldsOf(sh.id).map(function (f) { return '<option value="' + esc(f.id) + '"' + (f.id === sel ? ' selected' : '') + '>' + esc(f.name) + '</option>'; }).join('') + '</optgroup>';
+    });
+    return h;
+  }
+  function itemOptions(sel, skip) {
+    var h = '<option value="">（項目を選ぶ）</option>';
+    data.shelves.slice().sort(byOrder).forEach(function (sh) {
+      fieldsOf(sh.id).forEach(function (f) {
+        var its = itemsOf(f.id).filter(function (it) { return !skip || skip.indexOf(it.id) < 0; });
+        if (its.length) h += '<optgroup label="' + esc(sh.name + ' → ' + f.name) + '">' + its.map(function (it) { return '<option value="' + esc(it.id) + '"' + (it.id === sel ? ' selected' : '') + '>' + esc(it.name) + '</option>'; }).join('') + '</optgroup>';
+      });
+    });
+    return h;
+  }
+  function docMetaForm(d) {
+    return '<div class="ed-field"><label for="dm-name">資料の名前</label><input id="dm-name" name="name" required value="' + esc(d.name || '') + '"></div>' +
+      '<div class="ed-field"><label for="dm-cat">種類</label><select id="dm-cat" name="category">' + DOC_CATS.map(function (c) { return '<option value="' + c[0] + '"' + (c[0] === (d.category || 'manual') ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('') + '</select></div>' +
+      '<div class="ed-field"><label for="dm-equip">どの設備・分野の資料か</label><select id="dm-equip" name="equip">' + fieldOptions(d.equip, '（決めない）') + '</select></div>' +
+      '<div class="ed-field"><label for="dm-tool">どの道具の資料か（道具の説明書など）</label><select id="dm-tool" name="tool"><option value="">（道具ではない）</option>' + window.GK_TOOLS.TOOLS.map(function (t) { return '<option value="' + t.id + '"' + (t.id === d.tool ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="ed-field"><label for="dm-note">メモ（なくてよい）</label><textarea id="dm-note" name="note" rows="2">' + esc(d.note || '') + '</textarea></div>';
+  }
+  function readDocMeta(form, d) {
+    var g = function (n) { return form.elements[n] ? form.elements[n].value : ''; };
+    d.name = g('name').trim() || d.name || '名前のない資料';
+    d.category = g('category'); d.equip = g('equip'); d.tool = g('tool'); d.note = g('note');
+  }
+  function usedBy(id) { return data.items.filter(function (it) { return (it.sources || []).some(function (r) { return r.doc === id; }); }); }
+  function docRow(d) {
+    return '<li><a class="source" href="#doc-' + esc(d.id) + '"><span class="doc-kind' + (d.kind === '写真' ? ' photo' : '') + '">' + esc(d.kind) + '</span><span class="doc-name">' + esc(d.name) + '</span>' +
+      (d.file ? '<span class="doc-page">' + fmtSize(d.file.size) + '</span>' : '<span class="doc-page muted">ファイルなし</span>') + '</a></li>';
+  }
+  function renderDocs() {
+    var html = crumbs([['ホーム', '#home'], ['資料', '']]);
+    html += '<header class="page-head"><h1>資料</h1><p class="page-note">取扱説明書・図面・写真を、この端末の中に置いて、項目とつなぎます。どこにも送りません。</p></header>';
+    html += '<a class="btn primary more-link" href="#docs-add">＋ 資料を登録（PDF・写真）</a>';
+    if (!data.docs.length) html += '<div class="empty"><p>まだ資料はありません。</p></div>';
+    DOC_CATS.forEach(function (c) {
+      var ds = data.docs.filter(function (d) { return (DOC_CATS.some(function (k) { return k[0] === d.category; }) ? d.category : 'other') === c[0]; });
+      if (ds.length) html += '<section class="panel"><h2>' + c[1] + ' <small class="muted">' + ds.length + '</small></h2><ul class="sources">' + ds.map(docRow).join('') + '</ul></section>';
+    });
+    html += '<p class="muted small" id="doc-usage"></p>';
+    view.innerHTML = html;
+    showUsage();
+  }
+  function showUsage() {
+    window.GK_FILES.usage().then(function (u) {
+      var el = document.getElementById('doc-usage');
+      if (el && u && u.usage != null) el.textContent = 'この端末で使っている量の目安：' + fmtSize(u.usage) + (u.quota ? '（使える量の目安 ' + fmtSize(u.quota) + '）' : '');
+    });
+  }
+  function renderDocAdd(forItem) {
+    var it = forItem && item(forItem);
+    var html = crumbs([['ホーム', '#home'], ['資料', '#docs'], ['登録', '']]);
+    html += '<header class="page-head"><h1>資料を登録</h1><p class="page-note">PDF か写真を選びます。ファイルはこの端末の中だけに置き、どこにも送りません。</p></header>';
+    if (it) html += '<p class="hint">登録したら「' + esc(it.name) + '」につなぎます。</p>';
+    html += '<section class="panel"><form class="add-form" data-doc-add' + (it ? ' data-for-item="' + esc(it.id) + '"' : '') + '>' +
+      '<div class="ed-field"><label for="dm-file">ファイル（PDF・写真）</label><input id="dm-file" name="file" type="file" accept="application/pdf,image/*" required></div>' +
+      '<p class="muted small" id="dm-fileinfo"></p>' +
+      docMetaForm({ category: 'manual', equip: it ? it.field : '' }) +
+      (it ? '<div class="ed-field"><label for="dm-pages">ページ（なくてよい。例 12〜15）</label><input id="dm-pages" name="pages"></div>' : '') +
+      '<div class="btn-row"><button type="submit" class="btn primary">登録する</button><a class="btn" href="' + (it ? '#item-' + esc(it.id) : '#docs') + '">やめる</a></div>' +
+      '<p class="warn-text small" id="dm-err" role="alert"></p></form></section>';
+    html += '<p class="muted small">会社の資料は、この端末の中だけに置きます。書き出し（控え）のファイルにも、資料のファイル本体は入りません。</p>';
+    view.innerHTML = html;
+  }
   function renderDoc(id) {
     var d = doc(id);
     if (!d) return renderMissing();
-    var used = data.items.filter(function (it) { return it.sources.some(function (r) { return r.doc === id; }); });
-    var html = crumbs([['ホーム', '#home'], ['資料', '#config'], [d.name, '']]);
-    html += '<header class="page-head"><p class="page-kicker">資料 ・ ' + esc(d.kind) + '</p><h1>' + esc(d.name) + '</h1>' +
-      '<p class="page-note">登録日 ' + fmtDate(d.added) + '</p></header>';
-    html += '<div class="doc-viewer">' + (d.file ? '' : '<p>ファイル本体はまだ登録されていません。</p>' + later('PDF・写真の登録と、ここで開く機能は第2段階で作ります。')) + '</div>';
-    if (used.length) {
-      html += '<h2 class="group-title">この資料を使っている項目</h2><div class="item-list">' + used.map(function (it) {
-        var r = it.sources.filter(function (x) { return x.doc === id; })[0];
-        return '<a class="item-row" href="#item-' + it.id + '"><span class="item-main"><span class="item-name">' + esc(it.name) + '</span><span class="item-sum">' + esc(r.pages) + 'ページ</span></span></a>';
-      }).join('') + '</div>';
-    }
+    var used = usedBy(id), f = d.equip && field(d.equip), tl = d.tool && window.GK_TOOLS.find(d.tool);
+    var html = crumbs([['ホーム', '#home'], ['資料', '#docs'], [d.name, '']]);
+    html += '<header class="page-head"><p class="page-kicker">資料 ・ ' + esc(catName(d.category)) + ' ・ ' + esc(d.kind) + '</p><h1>' + esc(d.name) + '</h1>' +
+      '<p class="page-note">登録日 ' + fmtDate(d.added) + (d.file ? ' ・ ' + fmtSize(d.file.size) : '') + '</p></header>';
+    html += '<div class="doc-viewer" id="doc-viewer">' + (d.file ? '<p class="muted">読み込んでいます…</p>' : '<p>ファイル本体はまだ登録されていません。</p><div class="btn-row"><label class="btn primary file-btn" for="doc-file">ファイルを選んで入れる</label><input class="sr-only" type="file" id="doc-file" accept="application/pdf,image/*"></div>') + '</div>';
+    if (d.note) html += '<p class="memo">' + esc(d.note) + '</p>';
+    html += '<dl class="kv doc-meta"><dt>設備・分野</dt><dd>' + (f ? '<a href="#field-' + esc(f.id) + '">' + esc(f.name) + '</a>' : '—') + '</dd><dt>道具</dt><dd>' + (tl ? '<a href="#tool-' + esc(tl.id) + '">' + esc(tl.name) + '</a>' : '—') + '</dd></dl>';
+    // つながっている項目
+    html += '<section class="panel"><h2>この資料を使っている項目</h2>' + (used.length ? '<ul class="doc-links">' + used.map(function (it) {
+      var r = it.sources.filter(function (x) { return x.doc === id; })[0];
+      return '<li><a class="item-row" href="#item-' + esc(it.id) + '"><span class="item-main"><span class="item-name">' + esc(it.name) + '</span>' + (r.pages ? '<span class="item-sum">' + esc(r.pages) + '</span>' : '') + '</span></a>' +
+        '<button type="button" class="btn small" data-doc-unlink="' + esc(it.id) + '" aria-label="' + esc(it.name) + 'とのつながりを外す">外す</button></li>';
+    }).join('') + '</ul>' : '<p class="muted">まだつながっていません。</p>') +
+      '<form class="doc-link-form" data-doc-link><label for="dl-item">項目とつなぐ</label><select id="dl-item" name="linkitem">' + itemOptions('', used.map(function (x) { return x.id; })) + '</select>' +
+      '<label for="dl-pages">ページ（なくてよい）</label><input id="dl-pages" name="pages" placeholder="例 12〜15"><button type="submit" class="btn">つなぐ</button></form></section>';
+    // 書き直し・差し替え・消す
+    html += '<details class="sec"><summary><span class="sec-title">名前・種類を書き直す</span><span class="sec-chev" aria-hidden="true"></span></summary><div class="sec-body"><form class="add-form" data-doc-meta>' + docMetaForm(d) +
+      '<div class="btn-row"><button type="submit" class="btn primary">保存する</button></div></form>' +
+      (d.file ? '<div class="btn-row"><label class="btn file-btn" for="doc-file">ファイルを差し替える</label><input class="sr-only" type="file" id="doc-file" accept="application/pdf,image/*"></div>' : '') +
+      '</div></details>';
+    html += '<section class="panel"><h2>この資料を消す</h2><p class="muted">ファイルも、項目とのつながりも消えます。ごみ箱には入らず、戻せません。</p><div class="btn-row" id="doc-del-row"><button type="button" class="btn danger" data-doc-del>消す</button></div></section>';
     view.innerHTML = html;
+    if (d.file) showDocFile(d);
+  }
+  function showDocFile(d) {
+    window.GK_FILES.get(d.file.key).then(function (blob) {
+      var box = document.getElementById('doc-viewer');
+      if (!box || location.hash !== '#doc-' + d.id) return;
+      if (!blob) { box.innerHTML = '<p class="warn-text">ファイル本体が見つかりません（この端末のデータが消えたかもしれません）。「ファイルを差し替える」から入れ直してください。</p>'; return; }
+      var url = URL.createObjectURL(blob); blobUrls.push(url);
+      var isImg = /^image\//.test(blob.type || d.file.type);
+      var canShare = navigator.canShare && navigator.share && (function () { try { return navigator.canShare({ files: [new File([blob], d.file.name || 'file', { type: blob.type })] }); } catch (e) { return false; } })();
+      box.innerHTML = (isImg ? '<a href="' + url + '" target="_blank" rel="noopener"><img class="doc-img" src="' + url + '" alt="' + esc(d.name) + '"></a>'
+        : '<iframe class="doc-pdf" src="' + url + '" title="' + esc(d.name) + '"></iframe><p class="muted small">ページが全部出ないときは「大きく開く」を押してください。</p>') +
+        '<div class="btn-row"><a class="btn primary" href="' + url + '" target="_blank" rel="noopener">大きく開く</a>' +
+        (canShare ? '<button type="button" class="btn" data-doc-share>ほかのアプリで開く</button>' : '') + '</div>';
+      if (canShare) box.querySelector('[data-doc-share]').onclick = function () {
+        navigator.share({ files: [new File([blob], d.file.name || (d.name + (isImg ? '.jpg' : '.pdf')), { type: blob.type })], title: d.name }).catch(function () {});
+      };
+    }).catch(function () {
+      var box = document.getElementById('doc-viewer');
+      if (box) box.innerHTML = '<p class="warn-text">この端末では、ファイルを置く場所が使えません（プライベートブラウズなど）。</p>';
+    });
+  }
+  // ファイルを置いて、資料の記録に書く
+  function storeDocFile(d, file) {
+    return window.GK_FILES.shrink(file).then(function (blob) {
+      var key = 'f-' + d.id + '-' + Date.now().toString(36), old = d.file && d.file.key;
+      return window.GK_FILES.put(key, blob).then(function () {
+        d.file = { key: key, type: blob.type || file.type, size: blob.size, name: file.name || '' };
+        d.kind = /pdf/i.test(d.file.type) ? 'PDF' : '写真';
+        d.edited = true;
+        window.GK_STORE.save(data);
+        if (old) window.GK_FILES.del(old).catch(function () {});
+      });
+    });
   }
 
   // ---- 検索・追加・設定（第2段階で中身を作る） ----
@@ -525,9 +646,7 @@ var GK_APP_VERSION = '1.5';
       '<dt>消さない設定</dt><dd id="persist-state">確かめています…</dd>' +
       '</dl><div class="btn-row"><button type="button" class="btn" data-persist>消さないよう、もう一度頼む</button></div>' +
       '<p class="muted small">「許可」されていないと、空き容量が少ないときなどにブラウザが消すことがあります。iPhoneでは、ホーム画面に置いて使うと許可されやすくなります。</p></section>';
-    html += '<section class="panel"><h2>資料の一覧</h2><ul class="sources">' + data.docs.map(function (d) {
-      return '<li><a class="source" href="#doc-' + d.id + '"><span class="doc-kind">' + esc(d.kind) + '</span><span class="doc-name">' + esc(d.name) + '</span></a></li>';
-    }).join('') + '</ul></section>';
+    html += '<section class="panel"><h2>資料</h2><p class="muted">PDF・写真の登録と一覧は「資料」のページで。</p><a class="btn more-link" href="#docs">資料のページへ（' + data.docs.length + '冊）</a><p class="muted small" id="doc-usage"></p></section>';
     // まとめ集の読み込み（この端末の中だけに入る）
     var backup = readBackup();
     html += '<section class="panel" id="import-panel"><h2>まとめ集を読み込む</h2>' +
@@ -549,7 +668,7 @@ var GK_APP_VERSION = '1.5';
     var mb = window.GK_STORE.migrateBackup();
     if (mb) html += '<section class="panel"><h2>データの形を新しくする前の控え</h2><p class="muted">アプリの更新でデータの形を版' + mb.fromVersion + 'から新しくしたとき、前のデータを控えました（' + fmtDate(mb.at) + '）。困ったときだけ戻してください。</p>' +
       '<div class="btn-row" id="mig-row"><button type="button" class="btn" data-mig="ask">控えに戻す</button></div></section>';
-    html += '<section class="panel"><h2>書き出す（控えを取る）</h2><p class="muted">全体を1つのファイルにします。会社の情報（現場名・型番など）も全部入るので、保存先に気をつけてください（人と共有する場所に置かない）。</p>' +
+    html += '<section class="panel"><h2>書き出す（控えを取る）</h2><p class="muted">全体を1つのファイルにします（資料のファイル本体＝PDF・写真は入りません）。会社の情報（現場名・型番など）も全部入るので、保存先に気をつけてください（人と共有する場所に置かない）。</p>' +
       '<div class="btn-row" id="export-row"><button type="button" class="btn" data-export>書き出す</button></div>' +
       later('書き出したファイルを読み込んで元に戻す機能は、このあと作ります。') + '</section>';
     html += '<section class="panel"><h2>見本データに戻す</h2><p class="muted">この端末の内容を消して、最初の見本2件に戻します。</p>' +
@@ -557,6 +676,7 @@ var GK_APP_VERSION = '1.5';
     html += '<p class="foot">技術蔵 版 ' + GK_APP_VERSION + ' ・ データの形 ' + data.version + ' ・ 見本 ' + data.seedVersion + '</p>';
     view.innerHTML = html;
     showPersist(window.GK_STORE.persistState());
+    showUsage();
   }
   var PERSIST_TEXT = {
     granted: '<span class="ok-text">許可されています</span>',
@@ -763,6 +883,7 @@ var GK_APP_VERSION = '1.5';
     stopMotion();
     stopAnim();
     stopFig();
+    freeBlobs();
     if (hako) { hako.close(); hako = null; }
     if (!h || h === 'home') renderHome();
     else if (h === 'search') { renderSearch(); tab = 'search'; }
@@ -773,6 +894,8 @@ var GK_APP_VERSION = '1.5';
     else if (h === 'zukan') renderZukanList();
     else if (h === 'howto') renderHowtoList();
     else if (h === 'plan') renderPlan();
+    else if (h === 'docs') renderDocs();
+    else if (/^docs-add/.test(h)) { renderDocAdd(h.slice(9)); }
     else {
       var i = h.indexOf('-'), kind = h.slice(0, i), id = h.slice(i + 1);
       if (kind === 'shelf') renderShelf(id);
@@ -817,6 +940,24 @@ var GK_APP_VERSION = '1.5';
     clearTimeout(saveTimer); saveTimer = setTimeout(flushEdit, 500);
   }
   view.addEventListener('input', onEditInput);
+  // 資料：ファイルを選んだとき
+  view.addEventListener('change', function (e) {
+    if (e.target.id === 'dm-file' && e.target.files[0]) {
+      var fl = e.target.files[0], nm = document.getElementById('dm-name'), info = document.getElementById('dm-fileinfo');
+      if (nm && !nm.value.trim()) nm.value = fl.name.replace(/\.[^.]+$/, '');
+      if (/^image\//.test(fl.type)) { var cat = document.getElementById('dm-cat'); if (cat && cat.value === 'manual') cat.value = 'photo'; }
+      if (info) info.textContent = fl.name + ' ・ ' + fmtSize(fl.size) + (/^image\//.test(fl.type) ? '（写真は小さくして置きます）' : '');
+      return;
+    }
+    if (e.target.id === 'doc-file' && e.target.files[0]) {
+      var d = doc((location.hash || '').replace(/^#doc-/, ''));
+      if (!d) return;
+      var box = document.getElementById('doc-viewer'); if (box) box.innerHTML = '<p class="muted">置いています…</p>';
+      storeDocFile(d, e.target.files[0]).then(function () { renderDoc(d.id); }).catch(function () {
+        if (box) box.innerHTML = '<p class="warn-text">この端末に置けませんでした。空き容量か、ブラウザの設定を確かめてください。</p>';
+      });
+    }
+  });
   view.addEventListener('change', function (e) {
     if (editId && e.target.closest('[data-editor]')) { onEditInput(e); return; }
     var pk = e.target.getAttribute('data-plan-check');
@@ -928,6 +1069,49 @@ var GK_APP_VERSION = '1.5';
   });
 
   view.addEventListener('submit', function (e) {
+    // 資料を登録
+    var dfm = e.target.closest('[data-doc-add]');
+    if (dfm) {
+      e.preventDefault();
+      var fl = dfm.elements.file.files[0], err = document.getElementById('dm-err');
+      if (!fl) { err.textContent = 'ファイルを選んでください。'; return; }
+      if (!/pdf|image\//i.test(fl.type) && !/\.(pdf|jpe?g|png|heic|webp)$/i.test(fl.name)) { err.textContent = 'PDF か写真を選んでください。'; return; }
+      var nd = { id: 'd' + Date.now().toString(36), name: '', kind: 'PDF', category: 'manual', equip: '', tool: '', note: '', file: null, added: todayStr(), origin: 'user', edited: true };
+      readDocMeta(dfm, nd);
+      var forIt = dfm.getAttribute('data-for-item'), pg = dfm.elements.pages ? dfm.elements.pages.value.trim() : '';
+      dfm.querySelector('[type=submit]').disabled = true; err.textContent = '';
+      storeDocFile(nd, fl).then(function () {
+        data.docs.push(nd);
+        var li = forIt && item(forIt);
+        if (li) { li.sources = li.sources || []; li.sources.push({ doc: nd.id, pages: pg }); touch(li); }
+        window.GK_STORE.save(data);
+        location.hash = li ? '#item-' + li.id : '#doc-' + nd.id;
+      }).catch(function () {
+        dfm.querySelector('[type=submit]').disabled = false;
+        err.textContent = 'この端末に置けませんでした。空き容量か、ブラウザの設定（プライベートブラウズ）を確かめてください。';
+      });
+      return;
+    }
+    // 資料と項目をつなぐ
+    var dlf = e.target.closest('[data-doc-link]');
+    if (dlf) {
+      e.preventDefault();
+      var lit = item(dlf.elements.linkitem.value), did = (location.hash || '').replace(/^#doc-/, '');
+      if (!lit || !doc(did)) return;
+      lit.sources = lit.sources || [];
+      if (!lit.sources.some(function (r) { return r.doc === did; })) lit.sources.push({ doc: did, pages: dlf.elements.pages.value.trim() });
+      touch(lit); window.GK_STORE.save(data); renderDoc(did);
+      return;
+    }
+    // 資料の名前・種類を書き直す
+    var dmf = e.target.closest('[data-doc-meta]');
+    if (dmf) {
+      e.preventDefault();
+      var md = doc((location.hash || '').replace(/^#doc-/, ''));
+      if (!md) return;
+      readDocMeta(dmf, md); md.edited = true; window.GK_STORE.save(data); renderDoc(md.id);
+      return;
+    }
     var af = e.target.closest('[data-add-item]');
     if (af) {
       e.preventDefault();
@@ -977,7 +1161,7 @@ var GK_APP_VERSION = '1.5';
     if (ed && editId) {
       var it = item(editId), act = ed.getAttribute('data-ed'), i = +ed.getAttribute('data-i'), root = editorRoot();
       if (!it) return;
-      if (act === 'done') { flushEdit(); editId = null; route(); return; }
+      if (act === 'done') { flushEdit(); it.sources = (it.sources || []).filter(function (r) { return r.doc || r.text; }); window.GK_STORE.save(data); editId = null; route(); return; }
       if (act === 'trash-ask') { document.getElementById('ed-trash-row').innerHTML = '<span class="confirm-text">ごみ箱に入れますか？</span><button type="button" class="btn danger" data-ed="trash-yes">入れる</button><button type="button" class="btn" data-ed="trash-no">やめる</button>'; return; }
       if (act === 'trash-no') { document.getElementById('ed-trash-row').innerHTML = '<button type="button" class="btn danger" data-ed="trash-ask">ごみ箱に入れる</button>'; return; }
       window.GK_EDITOR.read(root, it);
@@ -997,6 +1181,8 @@ var GK_APP_VERSION = '1.5';
       else if (act === 'val-del') it.values.splice(i, 1);
       else if (act === 'case-add') { it.cases.push({ what: '', cause: '', action: '', url: '', checkedOn: todayStr() }); focusSel = '[data-case-i="' + (it.cases.length - 1) + '"] [data-cf="what"]'; }
       else if (act === 'case-del') it.cases.splice(i, 1);
+      else if (act === 'src-add') { it.sources = it.sources || []; it.sources.push({ doc: '', pages: '' }); focusSel = '[data-src-i="' + (it.sources.length - 1) + '"] [data-rf="doc"]'; }
+      else if (act === 'src-del') it.sources.splice(i, 1);
       else if (act === 'status') it.status = ed.getAttribute('data-v');
       else if (act === 'tool') { var tv = ed.getAttribute('data-v'); it.tools = it.tools || []; var at2 = it.tools.indexOf(tv); if (at2 >= 0) it.tools.splice(at2, 1); else it.tools.push(tv); }
       touch(it); window.GK_STORE.save(data);
@@ -1076,6 +1262,24 @@ var GK_APP_VERSION = '1.5';
     }
     var eb = e.target.closest('[data-equip-open]');
     if (eb && hako) { hako.openById(eb.getAttribute('data-equip-open'), eb); return; }
+    var dul = e.target.closest('[data-doc-unlink]');
+    if (dul) {
+      var uid = (location.hash || '').replace(/^#doc-/, ''), uit = item(dul.getAttribute('data-doc-unlink'));
+      if (uit) { uit.sources = uit.sources.filter(function (r) { return r.doc !== uid; }); touch(uit); window.GK_STORE.save(data); }
+      renderDoc(uid); return;
+    }
+    var ddl = e.target.closest('[data-doc-del]');
+    if (ddl) {
+      var xid = (location.hash || '').replace(/^#doc-/, ''), xd = doc(xid), st3 = ddl.getAttribute('data-doc-del');
+      if (!xd) return;
+      if (!st3) { document.getElementById('doc-del-row').innerHTML = '<span class="confirm-text">本当に消しますか？戻せません。</span><button type="button" class="btn danger" data-doc-del="yes">消す</button><button type="button" class="btn" data-doc-del="no">やめる</button>'; return; }
+      if (st3 === 'no') { renderDoc(xid); return; }
+      if (xd.file) window.GK_FILES.del(xd.file.key).catch(function () {});
+      data.items.forEach(function (it) { if ((it.sources || []).some(function (r) { return r.doc === xid; })) { it.sources = it.sources.filter(function (r) { return r.doc !== xid; }); touch(it); } });
+      data.docs = data.docs.filter(function (d) { return d !== xd; });
+      if (xd.origin === 'sample' && data.removedSamples.indexOf(xd.id) < 0) data.removedSamples.push(xd.id);
+      window.GK_STORE.save(data); location.hash = '#docs'; return;
+    }
     if (e.target.closest('[data-persist]')) { showPersist(window.GK_STORE.requestPersist()); return; }
     var b = e.target.closest('[data-reset]');
     if (!b) return;
@@ -1084,6 +1288,7 @@ var GK_APP_VERSION = '1.5';
     if (step === 'ask') {
       row.innerHTML = '<span class="confirm-text">本当に戻しますか？</span><button type="button" class="btn danger" data-reset="yes">戻す</button><button type="button" class="btn" data-reset="no">やめる</button>';
     } else if (step === 'yes') {
+      data.docs.forEach(function (d) { if (d.file) window.GK_FILES.del(d.file.key).catch(function () {}); });
       data = window.GK_STORE.reset(); checks = {}; renderConfig();
       document.getElementById('reset-row').insertAdjacentHTML('beforeend', '<span class="done-text">見本データに戻しました</span>');
     } else renderConfig();
