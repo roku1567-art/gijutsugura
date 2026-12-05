@@ -21,7 +21,12 @@
     areas: [
       { id: 'ems', no: 1, name: 'EMSの司令所', real: 'アグリゲーターのEMS。遠くから蓄電池に指令を出す（絵ではフェンスの外の建物）', box: [44.9, 11.5, 62.0, 25.2] },
       { id: 'kanjo', no: 2, name: '連系の関所', real: '1号柱。電力会社の線（系統）とのつなぎ目。責任の境目は要確認', box: [9.8, 21.7, 15.6, 52.2] },
-      { id: 'trans', no: 3, name: 'ダウントランス', real: '変圧器。何Vから何Vか・持ち主は要確認', box: [16.8, 40.0, 28.6, 55.5] },
+      { id: 'trans', no: 3, name: 'ダウントランス', real: '変圧器。何Vから何Vか・持ち主は要確認', box: [16.8, 40.0, 28.6, 55.5],
+        closeups: [
+          { id: 'trans', title: 'ダウントランス', img: 'img/trans-closeup.webp', w: 1448, h: 1086, lamps: [], names: [],
+            note: '箱に入った変圧器と、横の端子箱。何Vから何Vか・持ち主・責任の境目は要確認。（この絵には表示灯を描いていない）',
+            alt: '実物に近い変圧器の絵。架台に載った箱形の変圧器で、右横に端子の箱。下からケーブルが出る。' }
+        ] },
       { id: 'pcs', no: 4, name: 'PCSの変換工場', real: 'PCS。電池の直流と、系統の交流を変える。指令を受けて出力する。架台に載っている', box: [31.4, 36.1, 54.7, 57.8],
         // 拡大は実物に近い絵（町の建物は比喩）。表示灯の上に、問題ごとの点き方を重ねる（絵の灯はすべて消えた状態）
         closeups: [
@@ -178,12 +183,13 @@
     return rec ? rec.lamps : null;
   }
   function figHtml(c, states) {
-    var unknown = !states || states === 'none';
+    if (!c.lamps.length) states = []; // 表示灯のない機器
+    var unknown = c.lamps.length && (!states || states === 'none');
     var svg = '<svg class="cu-svg" viewBox="0 0 ' + c.w + ' ' + c.h + '" aria-hidden="true">' + (unknown ? '' : c.lamps.map(function (pt, i) {
       var st = states[i] || 'off', blink = /-blink$/.test(st), col = LAMP_COLOR[st.replace(/-blink$/, '')];
       return col ? '<circle cx="' + pt[0] + '" cy="' + pt[1] + '" r="' + (c.r + 10) + '" fill="' + col + '" opacity=".28"' + (blink ? ' class="cu-blink"' : '') + '/><circle cx="' + pt[0] + '" cy="' + pt[1] + '" r="' + c.r + '" fill="' + col + '"' + (blink ? ' class="cu-blink"' : '') + '/>' : '';
     }).join('')) + '</svg>';
-    var legend = unknown ? '<p class="cu-none">' + stTag('none') + ' いまの表示灯は、現地でしか見られません。</p>' :
+    var legend = !c.lamps.length ? '' : unknown ? '<p class="cu-none">' + stTag('none') + ' いまの表示灯は、現地でしか見られません。</p>' :
       '<ul class="cu-legend">' + c.names.map(function (n, i) {
         var st = states[i] || 'off', base = st.replace(/-blink$/, '');
         return '<li><i style="background:' + (LAMP_COLOR[base] || 'transparent') + '"></i>' + esc(n) + '：' + LAMP_WORD[base] + (/-blink$/.test(st) ? '（点滅）' : '') + '</li>';
@@ -193,8 +199,9 @@
   }
   function closeupHtml(a, p) {
     var L = lampsOf(a, p);
+    var anyLamp = a.closeups.some(function (c) { return c.lamps.length; });
     return a.closeups.map(function (c) { return figHtml(c, L === 'none' || !L ? L : L[c.id]); }).join('') +
-      '<p class="muted small">町の建物は「たとえ」、この拡大は実物に近い絵です。点き方は訓練用で、表示灯の並び・色の意味は機器の説明書で要確認。</p>';
+      '<p class="muted small">町の建物は「たとえ」、この拡大は実物に近い絵です。' + (anyLamp ? '' : '</p>') + (!anyLamp ? '' : '点き方は訓練用で、表示灯の並び・色の意味は機器の説明書で要確認。</p>');
   }
   function zoomHtml(a, p) {
     if (a.closeups && p) return closeupHtml(a, p);
@@ -205,7 +212,7 @@
   }
   function recordHtml(r) {
     if (r.kind === 'none') return '<li class="trec"><span class="trec-t">—</span><span>' + esc(r.text) + '：' + stTag('none') + '</span></li>';
-    return '<li class="trec"><span class="trec-t">' + (r.t ? esc(r.t) : '時刻なし') + '</span><span>' + esc(r.text) + ' ' + kindTag(r.kind) + '</span></li>';
+    return '<li class="trec"><span class="trec-t">' + (r.t ? esc(r.t) : r.kind ? '時刻なし' : '—') + '</span><span>' + esc(r.text) + ' ' + kindTag(r.kind) + '</span></li>';
   }
 
   // ---- 1問の画面（5つの段階）----
