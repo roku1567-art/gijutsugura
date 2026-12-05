@@ -39,7 +39,17 @@
             note: 'SIMを入れて使う通信の部品。この現場で使っているか・灯の意味は要確認。',
             alt: 'PCSの下の面に差し込まれた、半透明のケースの細長い通信モジュール。先に表示灯が2つ。横にLANケーブル。' }
         ] },
-      { id: 'bat', no: 5, name: '電池マンション', real: '蓄電池。18モジュール（4列：5・5・4・4段）', box: [58.3, 31.4, 84.3, 64.6] },
+      { id: 'bat', no: 5, name: '電池マンション', real: '蓄電池。18モジュール（4列：5・5・4・4段）', box: [58.3, 31.4, 84.3, 64.6],
+        // 灯の並び：0〜3＝各列のコントローラーの細長い灯（左の列から）、4〜21＝モジュール（左の列の上から順）
+        closeups: [
+          { id: 'bat', title: '蓄電池 4列（5・5・4・4段）', img: 'img/bat-closeup.webp', w: 1448, h: 1086, r: 9,
+            lamps: [[267, 268, 76, 12], [626, 268, 76, 12], [975, 346, 76, 12], [1314, 346, 76, 12]]
+              .concat([453, 542, 630, 718, 806].map(function (y) { return [291, y]; }), [453, 542, 630, 718, 806].map(function (y) { return [650, y]; }),
+                [542, 630, 718, 806].map(function (y) { return [990, y]; }), [542, 630, 718, 806].map(function (y) { return [1329, y]; })),
+            groups: [['各列の上のコントローラー（4台）', 0, 4], ['モジュール（18台）', 4, 22]],
+            note: '各列の上にコントローラー（細長い灯とレバー）、その下にモジュール。灯の意味は要確認。',
+            alt: '実物に近い蓄電池の絵。4列の棚に白いモジュールが左から5・5・4・4段。各列の上に同じ形のコントローラー。' }
+        ] },
       { id: 'comm', no: 6, name: '通信箱', real: '通信の機器（ルーター・SIMなど。中身は要確認）。遠隔画面へデータを送る', box: [12.1, 56.8, 21.6, 75.0],
         closeups: [
           { id: 'router', title: '通信箱の中（よくある並びの例）', img: 'img/comm-closeup.webp', w: 1448, h: 1086, r: 9,
@@ -52,6 +62,7 @@
   };
   function area(id) { return TOWN.areas.filter(function (a) { return a.id === id; })[0]; }
 
+  function fill(n, st) { var a = []; for (var i = 0; i < n; i++) a.push(st); return a; }
   var KIND = { train: '訓練値', ex: '例', none: '未取得', spec: '資料の値', set: '設定値（要確認）' };
   function kindTag(k) { return k ? '<span class="vk vk-' + k + '">' + KIND[k] + '</span>' : ''; }
 
@@ -90,7 +101,7 @@
           pcs: [{ t: '14:00', text: '指令値 0 kW を受けて、実績 0 kW。運転の表示は「待機」（例）。停止の履歴なし。', kind: 'train', lamps: { pcs: ['green', 'green', 'green', 'green', 'off'], stick: ['green', 'green'] } }],
           kanjo: [{ t: '', text: '系統側の記録：今日はできごとの記録なし（例）。', kind: 'ex' }],
           comm: [{ t: '14:29', text: '遠隔画面の最終更新 14:29。データは届き続けている（例）。', kind: 'ex', lamps: { router: ['green', 'green', 'green-blink', 'green'] } }],
-          bat: [{ t: '14:29', text: '残量 55%。異常の表示なし（例）。', kind: 'train' }]
+          bat: [{ t: '14:29', text: '残量 55%。異常の表示なし（例）。', kind: 'train', lamps: { bat: fill(22, 'green') } }]
         },
         keys: ['ems', 'pcs'],
         answer: 'cmd',
@@ -110,7 +121,7 @@
           pcs: [{ t: '14:12', text: '停止。停止の履歴：系統側の異常を検出（仮の名前）。14:12 から実績 0 kW。表示灯：交流が消え、故障・点検が赤（訓練用）。', kind: 'train', lamps: { pcs: ['green', 'green', 'green', 'off', 'red'], stick: ['green', 'green'] } }],
           kanjo: [{ t: '14:12', text: '系統側で電圧が乱れた記録（例）。電力会社の情報：近くで事故（例）。', kind: 'ex' }],
           comm: [{ t: '14:29', text: '遠隔画面の最終更新 14:29。データは届き続けている（例）。', kind: 'ex', lamps: { router: ['green', 'green', 'green-blink', 'green'] } }],
-          bat: [{ t: '14:29', text: '残量 70%。異常の表示なし。待機（例）。', kind: 'train' }]
+          bat: [{ t: '14:29', text: '残量 70%。異常の表示なし。待機（例）。', kind: 'train', lamps: { bat: fill(22, 'green') } }]
         },
         keys: ['ems', 'pcs', 'kanjo'],
         answer: 'grid',
@@ -131,7 +142,7 @@
           ems: [{ t: '14:00', text: '指令値：放電 30 kW（14:00〜15:00）。ただし、向こうにも 11:05 より後の実績が届いていない（例）。', kind: 'train' }],
           pcs: [{ t: '11:05', text: '遠隔で見える最後の記録：11:05 実績 0 kW（そのころの指令も 0 kW）。いまの表示は、現地でしか見られない。', kind: 'train' }, { t: '', text: 'いまの運転状態', kind: 'none', lamps: 'none' }],
           kanjo: [{ t: '', text: '系統側の記録：11:05 より後は届いていない。', kind: 'none' }],
-          bat: [{ t: '11:05', text: '最後の記録：残量 62%（11:05）。いまは届いていない。', kind: 'train' }]
+          bat: [{ t: '11:05', text: '最後の記録：残量 62%（11:05）。いまは届いていない。', kind: 'train' }, { t: '', text: '蓄電池のいまの表示灯', kind: 'none', lamps: 'none' }]
         },
         keys: ['comm'],
         answer: 'stale',
@@ -182,15 +193,32 @@
     var rec = (p.clues[a.id] || []).filter(function (r) { return r.lamps; })[0];
     return rec ? rec.lamps : null;
   }
+  // 灯が多い機器は、まとまりごとに「緑 16・黄 2」のように数える
+  function groupLegend(c, states) {
+    return '<ul class="cu-legend">' + c.groups.map(function (g) {
+      var cnt = {}, order = [];
+      for (var i = g[1]; i < g[2]; i++) { var st = states[i] || 'off'; if (!cnt[st]) { cnt[st] = 0; order.push(st); } cnt[st]++; }
+      var base = order[0].replace(/-blink$/, '');
+      return '<li><i style="background:' + (LAMP_COLOR[base] || 'transparent') + '"></i>' + esc(g[0]) + '：' + order.map(function (st) {
+        return LAMP_WORD[st.replace(/-blink$/, '')] + (/-blink$/.test(st) ? '（点滅）' : '') + (order.length > 1 ? ' ' + cnt[st] : '');
+      }).join('・') + '</li>';
+    }).join('') + '</ul>';
+  }
   function figHtml(c, states) {
     if (!c.lamps.length) states = []; // 表示灯のない機器
     var unknown = c.lamps.length && (!states || states === 'none');
     var svg = '<svg class="cu-svg" viewBox="0 0 ' + c.w + ' ' + c.h + '" aria-hidden="true">' + (unknown ? '' : c.lamps.map(function (pt, i) {
       var st = states[i] || 'off', blink = /-blink$/.test(st), col = LAMP_COLOR[st.replace(/-blink$/, '')];
-      return col ? '<circle cx="' + pt[0] + '" cy="' + pt[1] + '" r="' + (c.r + 10) + '" fill="' + col + '" opacity=".28"' + (blink ? ' class="cu-blink"' : '') + '/><circle cx="' + pt[0] + '" cy="' + pt[1] + '" r="' + c.r + '" fill="' + col + '"' + (blink ? ' class="cu-blink"' : '') + '/>' : '';
+      var cls = blink ? ' class="cu-blink"' : '';
+      if (!col) return '';
+      if (pt.length > 2) { // 細長い灯
+        var w = pt[2], h = pt[3];
+        return '<rect x="' + (pt[0] - w / 2 - 8) + '" y="' + (pt[1] - h / 2 - 8) + '" width="' + (w + 16) + '" height="' + (h + 16) + '" rx="10" fill="' + col + '" opacity=".28"' + cls + '/><rect x="' + (pt[0] - w / 2) + '" y="' + (pt[1] - h / 2) + '" width="' + w + '" height="' + h + '" rx="4" fill="' + col + '"' + cls + '/>';
+      }
+      return '<circle cx="' + pt[0] + '" cy="' + pt[1] + '" r="' + (c.r + 10) + '" fill="' + col + '" opacity=".28"' + cls + '/><circle cx="' + pt[0] + '" cy="' + pt[1] + '" r="' + c.r + '" fill="' + col + '"' + cls + '/>';
     }).join('')) + '</svg>';
     var legend = !c.lamps.length ? '' : unknown ? '<p class="cu-none">' + stTag('none') + ' いまの表示灯は、現地でしか見られません。</p>' :
-      '<ul class="cu-legend">' + c.names.map(function (n, i) {
+      c.groups ? groupLegend(c, states) : '<ul class="cu-legend">' + c.names.map(function (n, i) {
         var st = states[i] || 'off', base = st.replace(/-blink$/, '');
         return '<li><i style="background:' + (LAMP_COLOR[base] || 'transparent') + '"></i>' + esc(n) + '：' + LAMP_WORD[base] + (/-blink$/.test(st) ? '（点滅）' : '') + '</li>';
       }).join('') + '</ul>';
