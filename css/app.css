@@ -956,3 +956,16 @@ body.immersive .fig-card { border: 0; padding: 0; background: transparent; }
 .twords { margin: 6px 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 13px; }
 .twords dt { font-weight: 700; color: var(--gold); }
 .twords dd { margin: 0; }
+.cu { margin: 0; }
+.cu-box { position: relative; border-radius: 6px; overflow: hidden; border: 3px solid #0a1620; }
+.cu-box img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.cu-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cu-off .cu-box img { filter: grayscale(.6) brightness(.7); }
+.cu-blink { animation: cu-blink 1.2s steps(2, start) infinite; }
+@keyframes cu-blink { to { opacity: .15; } }
+@media (prefers-reduced-motion: reduce) { .cu-blink { animation: none; } }
+.cu figcaption { margin-top: 6px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.cu-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.cu-legend li { display: flex; align-items: center; gap: 4px; font-size: 12px; }
+.cu-legend i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #667; }
+.cu-none { margin: 0; }

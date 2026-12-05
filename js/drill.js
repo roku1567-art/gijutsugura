@@ -22,7 +22,12 @@
       { id: 'ems', no: 1, name: 'EMSの司令所', real: 'アグリゲーターのEMS。遠くから蓄電池に指令を出す（絵ではフェンスの外の建物）', box: [44.9, 11.5, 62.0, 25.2] },
       { id: 'kanjo', no: 2, name: '連系の関所', real: '1号柱。電力会社の線（系統）とのつなぎ目。責任の境目は要確認', box: [9.8, 21.7, 15.6, 52.2] },
       { id: 'trans', no: 3, name: 'ダウントランス', real: '変圧器。何Vから何Vか・持ち主は要確認', box: [16.8, 40.0, 28.6, 55.5] },
-      { id: 'pcs', no: 4, name: 'PCSの変換工場', real: 'PCS。電池の直流と、系統の交流を変える。指令を受けて出力する', box: [31.4, 36.1, 54.7, 57.8] },
+      { id: 'pcs', no: 4, name: 'PCSの変換工場', real: 'PCS。電池の直流と、系統の交流を変える。指令を受けて出力する。架台に載っている', box: [31.4, 36.1, 54.7, 57.8],
+        // 拡大は実物に近い絵（町の建物は比喩）。表示灯の上に、問題ごとの点き方を重ねる（絵の灯はすべて消えた状態）
+        closeup: { img: 'img/pcs-closeup.webp', w: 1448, h: 1086, r: 18,
+          lamps: [[576, 401], [619, 382], [661, 374], [711, 383], [755, 398]],
+          names: ['蓄電', '直流', '信号', '交流', '故障・点検'],
+          alt: '実物に近いPCSの絵。架台に載った横長の白い箱。正面の丸い黒い窓に、表示灯が5つ弧の形に並ぶ。' } },
       { id: 'bat', no: 5, name: '電池マンション', real: '蓄電池。18モジュール（4列：5・5・4・4段）', box: [58.3, 31.4, 84.3, 64.6] },
       { id: 'comm', no: 6, name: '通信箱', real: '通信の機器（ルーター・SIMなど。中身は要確認）。遠隔画面へデータを送る', box: [12.1, 56.8, 21.6, 75.0] },
       { id: 'gate', no: 7, name: '門', real: '出入口。巡回はここから', box: [42.4, 76.4, 58.6, 88.9] }
@@ -65,7 +70,7 @@
         id: 'zero-1', title: '出力ゼロ その1', now: '14:30',
         clues: {
           ems: [{ t: '14:00', text: '指令値：0 kW（14:00〜15:00）。予定どおりの指令（例）。', kind: 'train' }],
-          pcs: [{ t: '14:00', text: '指令値 0 kW を受けて、実績 0 kW。運転の表示は「待機」（例）。停止の履歴なし。', kind: 'train' }],
+          pcs: [{ t: '14:00', text: '指令値 0 kW を受けて、実績 0 kW。運転の表示は「待機」（例）。停止の履歴なし。', kind: 'train', lamps: ['green', 'green', 'green', 'green', 'off'] }],
           kanjo: [{ t: '', text: '系統側の記録：今日はできごとの記録なし（例）。', kind: 'ex' }],
           comm: [{ t: '14:29', text: '遠隔画面の最終更新 14:29。データは届き続けている（例）。', kind: 'ex' }],
           bat: [{ t: '14:29', text: '残量 55%。異常の表示なし（例）。', kind: 'train' }]
@@ -85,7 +90,7 @@
         id: 'zero-2', title: '出力ゼロ その2', now: '14:30',
         clues: {
           ems: [{ t: '14:00', text: '指令値：放電 40 kW（14:00〜15:00）。指令は出し続けている（例）。', kind: 'train' }],
-          pcs: [{ t: '14:12', text: '停止。停止の履歴：系統側の異常を検出（仮の名前）。14:12 から実績 0 kW。', kind: 'train' }],
+          pcs: [{ t: '14:12', text: '停止。停止の履歴：系統側の異常を検出（仮の名前）。14:12 から実績 0 kW。表示灯：交流が消え、故障・点検が赤（訓練用）。', kind: 'train', lamps: ['green', 'green', 'green', 'off', 'red'] }],
           kanjo: [{ t: '14:12', text: '系統側で電圧が乱れた記録（例）。電力会社の情報：近くで事故（例）。', kind: 'ex' }],
           comm: [{ t: '14:29', text: '遠隔画面の最終更新 14:29。データは届き続けている（例）。', kind: 'ex' }],
           bat: [{ t: '14:29', text: '残量 70%。異常の表示なし。待機（例）。', kind: 'train' }]
@@ -107,7 +112,7 @@
         clues: {
           comm: [{ t: '11:05', text: '遠隔画面の最終更新 11:05。それより後のデータが届いていない（例）。', kind: 'ex' }],
           ems: [{ t: '14:00', text: '指令値：放電 30 kW（14:00〜15:00）。ただし、向こうにも 11:05 より後の実績が届いていない（例）。', kind: 'train' }],
-          pcs: [{ t: '11:05', text: '遠隔で見える最後の記録：11:05 実績 0 kW（そのころの指令も 0 kW）。いまの表示は、現地でしか見られない。', kind: 'train' }, { t: '', text: 'いまの運転状態', kind: 'none' }],
+          pcs: [{ t: '11:05', text: '遠隔で見える最後の記録：11:05 実績 0 kW（そのころの指令も 0 kW）。いまの表示は、現地でしか見られない。', kind: 'train' }, { t: '', text: 'いまの運転状態', kind: 'none', lamps: 'none' }],
           kanjo: [{ t: '', text: '系統側の記録：11:05 より後は届いていない。', kind: 'none' }],
           bat: [{ t: '11:05', text: '最後の記録：残量 62%（11:05）。いまは届いていない。', kind: 'train' }]
         },
@@ -153,7 +158,26 @@
       }).join('') + '</div><p class="muted small">' + esc(TOWN.note) + '</p>';
   }
   // 選んだ建物を、同じ絵から切り出して大きく見せる（ドット絵らしく、ぼかさない）
-  function zoomHtml(a) {
+  var LAMP_COLOR = { green: '#4fe08a', yellow: '#ffd24a', red: '#ff5a4a', blue: '#5ab0ff' };
+  var LAMP_WORD = { off: '消えている', green: '緑', yellow: '黄', red: '赤', blue: '青' };
+  function closeupHtml(a, p) {
+    var c = a.closeup, rec = (p.clues[a.id] || []).filter(function (r) { return r.lamps; })[0];
+    var unknown = !rec || rec.lamps === 'none';
+    var svg = '<svg class="cu-svg" viewBox="0 0 ' + c.w + ' ' + c.h + '" aria-hidden="true">' + (unknown ? '' : c.lamps.map(function (pt, i) {
+      var s = rec.lamps[i] || 'off', blink = /-blink$/.test(s), col = LAMP_COLOR[s.replace(/-blink$/, '')];
+      return col ? '<circle cx="' + pt[0] + '" cy="' + pt[1] + '" r="' + (c.r + 10) + '" fill="' + col + '" opacity=".28"' + (blink ? ' class="cu-blink"' : '') + '/><circle cx="' + pt[0] + '" cy="' + pt[1] + '" r="' + c.r + '" fill="' + col + '"' + (blink ? ' class="cu-blink"' : '') + '/>' : '';
+    }).join('')) + '</svg>';
+    var legend = unknown ? '<p class="cu-none">' + stTag('none') + ' いまの表示灯は、現地でしか見られません。</p>' :
+      '<ul class="cu-legend">' + c.names.map(function (n, i) {
+        var s = rec.lamps[i] || 'off', base = s.replace(/-blink$/, '');
+        return '<li><i style="background:' + (LAMP_COLOR[base] || 'transparent') + '"></i>' + esc(n) + '：' + LAMP_WORD[base] + (/-blink$/.test(s) ? '（点滅）' : '') + '</li>';
+      }).join('') + '</ul>';
+    return '<figure class="cu' + (unknown ? ' cu-off' : '') + '"><div class="cu-box"><img src="' + c.img + '" width="' + c.w + '" height="' + c.h + '" alt="' + esc(c.alt) + '">' + svg + '</div>' +
+      '<figcaption><span><b>実物に近い絵</b>（町の建物は「たとえ」）</span>' + legend +
+      '<span class="muted small">点き方は訓練用です。表示灯の並び・色の意味は、機器の説明書で要確認。</span></figcaption></figure>';
+  }
+  function zoomHtml(a, p) {
+    if (a.closeup && p) return closeupHtml(a, p);
     var b = a.box, w = b[2] - b[0], h = b[3] - b[1];
     var ratio = (w * TOWN.w) / (h * TOWN.h);
     return '<div class="town-zoom" role="img" aria-label="' + esc(a.name) + 'の拡大" style="aspect-ratio:' + ratio.toFixed(3) + ';background-image:url(' + TOWN.img + ');background-size:' + (10000 / w).toFixed(2) + '% auto;background-position:' +
@@ -184,7 +208,7 @@
       html += '<p class="muted small">建物を押すと、記録が見られます。番号は下の一覧と同じです。</p>';
       if (a) {
         html += '<section class="tsel" aria-live="polite"><div class="tsel-head"><span class="town-no big">' + a.no + '</span><div><b>' + esc(a.name) + '</b><small>' + esc(a.real) + '</small></div></div>' +
-          zoomHtml(a) + '<ul class="trecs">' + cluesOf(p, a.id).map(recordHtml).join('') + '</ul></section>';
+          zoomHtml(a, p) + '<ul class="trecs">' + cluesOf(p, a.id).map(recordHtml).join('') + '</ul></section>';
       }
       html += mapHtml(st.sel, st.seen);
       html += '<nav class="tlist" aria-label="建物の一覧">' + TOWN.areas.map(function (ar) {
