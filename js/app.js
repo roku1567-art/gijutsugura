@@ -155,7 +155,7 @@ var GK_APP_VERSION = '1.7';
     html += '<nav class="home-links" aria-label="道具と図鑑">' +
       '<a class="home-link" href="#tools">' + icon('toolbox') + '<span><b>道具置き場</b><small>測定器を場面で選ぶ</small></span></a>' +
       '<a class="home-link" href="#zukan">' + icon('meter') + '<span><b>しくみ図鑑</b><small>電気の動きを絵で見る</small></span></a>' +
-      '<a class="home-link wide" href="#learn">' + icon('comm') + '<span><b>保安の練習</b><small>通信断の調査・復帰してよいかの判断室（仮想の教材）</small></span></a>' +
+      '<a class="home-link wide" href="#learn">' + icon('comm') + '<span><b>保安の練習</b><small>出力ゼロの手がかり集め・通信断の調査・判断室（仮想の教材）</small></span></a>' +
       '<a class="home-link wide" href="#howto">' + icon('tester') + '<span><b>使い方を動きで見る</b><small>道具ごとの使い方を、動く絵で順に（一覧）</small></span></a></nav>';
 
     html += '<section class="shelf-block">' +
@@ -997,10 +997,7 @@ var GK_APP_VERSION = '1.7';
     view.innerHTML = crumbs([['ホーム', '#home'], ['保安の練習', '']]) + window.GK_LEARN.listHtml((data.learn || {}).answers);
   }
   function renderLearn(id) {
-    var c = window.GK_LEARN.find(id);
-    if (!c) return renderMissing();
-    view.innerHTML = crumbs([['ホーム', '#home'], ['保安の練習', '#learn'], [c.title, '']]) + window.GK_LEARN.caseHtml(c);
-    window.GK_LEARN.bind(view, c, {
+    var ctx = {
       contacts: function () { return data.contacts || []; },
       save: function (rec) {
         data.learn = data.learn || { answers: [] };
@@ -1008,7 +1005,17 @@ var GK_APP_VERSION = '1.7';
         data.learn.answers = data.learn.answers.slice(-300);
         window.GK_STORE.save(data);
       }
-    });
+    };
+    var dx = window.GK_DRILL && window.GK_DRILL.find(id); // 町で手がかりを集める問題
+    if (dx) {
+      view.innerHTML = crumbs([['ホーム', '#home'], ['保安の練習', '#learn'], [dx.p.title, '']]) + window.GK_DRILL.caseHtml(dx);
+      window.GK_DRILL.bind(view, dx, ctx);
+      return;
+    }
+    var c = window.GK_LEARN.find(id);
+    if (!c) return renderMissing();
+    view.innerHTML = crumbs([['ホーム', '#home'], ['保安の練習', '#learn'], [c.title, '']]) + window.GK_LEARN.caseHtml(c);
+    window.GK_LEARN.bind(view, c, ctx);
   }
   function renderMissing() {
     view.innerHTML = '<div class="empty"><p>このページは見つかりませんでした。</p><p><a href="#home">ホームへ戻る</a></p></div>';
