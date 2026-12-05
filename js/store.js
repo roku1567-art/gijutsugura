@@ -11,7 +11,7 @@
 // ■ 識別番号（id）は一度決めたら変えない（#item-<id> のアドレスになり、SOLVIA からも開くため）。
 (function () {
   var KEY = 'gijutsugura.v1'; // 保存の名前は変えない（変えると今のデータが読めなくなる）
-  var SCHEMA = 9;
+  var SCHEMA = 10;
   var LISTS = ['shelves', 'fields', 'items', 'docs'];
   var memory = null;
   var persistent = true;
@@ -65,6 +65,8 @@
         if (!pp.compare) pp.compare = ex.compare;
       });
     },
+    // 9 → 10：保安の練習の記録（learn.answers：{ q, at, ok, judge, bad, tags, axes }。この端末の中だけ）
+    9: function (d) { d.learn = d.learn || { answers: [] }; },
     // 5 → 6：この現場の設備（site）と、保存した計画（plans）
     5: function (d) {
       d.site = d.site || window.GK_SITE_DEFAULT();

@@ -1,5 +1,5 @@
 // 技術蔵：画面の行き来と、まとめページの表示。
-var GK_APP_VERSION = '1.6';
+var GK_APP_VERSION = '1.7';
 // 画面のアドレス：#home / #shelf-<棚> / #field-<分野> / #item-<項目> / #docs / #docs-add(-<項目>) / #doc-<資料> / #search / #add / #config
 (function () {
   var data = window.GK_STORE.load();
@@ -155,6 +155,7 @@ var GK_APP_VERSION = '1.6';
     html += '<nav class="home-links" aria-label="道具と図鑑">' +
       '<a class="home-link" href="#tools">' + icon('toolbox') + '<span><b>道具置き場</b><small>測定器を場面で選ぶ</small></span></a>' +
       '<a class="home-link" href="#zukan">' + icon('meter') + '<span><b>しくみ図鑑</b><small>電気の動きを絵で見る</small></span></a>' +
+      '<a class="home-link wide" href="#learn">' + icon('comm') + '<span><b>保安の練習</b><small>通信断の調査・復帰してよいかの判断室（仮想の教材）</small></span></a>' +
       '<a class="home-link wide" href="#howto">' + icon('tester') + '<span><b>使い方を動きで見る</b><small>道具ごとの使い方を、動く絵で順に（一覧）</small></span></a></nav>';
 
     html += '<section class="shelf-block">' +
@@ -702,6 +703,7 @@ var GK_APP_VERSION = '1.6';
     html += '<section class="panel"><h2>書き出す（控えを取る）</h2><p class="muted">全体を1つのファイルにします（資料のファイル本体＝PDF・写真は入りません）。会社の情報（現場名・型番など）も全部入るので、保存先に気をつけてください（人と共有する場所に置かない）。</p>' +
       '<div class="btn-row" id="export-row"><button type="button" class="btn" data-export>書き出す</button></div>' +
       later('書き出したファイルを読み込んで元に戻す機能は、このあと作ります。') + '</section>';
+    html += '<section class="panel"><h2>保安の練習の記録</h2><p class="muted">答え合わせの記録（' + ((data.learn || {}).answers || []).length + '回）を消します。</p><div class="btn-row"><button type="button" class="btn" data-learn-clear>練習の記録を消す</button></div></section>';
     html += '<section class="panel"><h2>最近見た</h2><p class="muted">ホームの「最近見た」の記録（' + (data.recent || []).length + '件）を消します。★はそのまま残ります。</p><div class="btn-row"><button type="button" class="btn" data-recent-clear>最近見たを消す</button></div></section>';
     html += '<section class="panel"><h2>見本データに戻す</h2><p class="muted">この端末の内容を消して、最初の見本2件に戻します。</p>' +
       '<div class="btn-row" id="reset-row"><button type="button" class="btn danger" data-reset="ask">見本データに戻す</button></div></section>';
@@ -990,6 +992,24 @@ var GK_APP_VERSION = '1.6';
   function toolCtx() {
     return { items: function () { return data.items; }, docs: function () { return data.docs; }, badge: badge, crumbs: crumbs };
   }
+  // ---- 保安の練習（仮想の教材）----
+  function renderLearnList() {
+    view.innerHTML = crumbs([['ホーム', '#home'], ['保安の練習', '']]) + window.GK_LEARN.listHtml((data.learn || {}).answers);
+  }
+  function renderLearn(id) {
+    var c = window.GK_LEARN.find(id);
+    if (!c) return renderMissing();
+    view.innerHTML = crumbs([['ホーム', '#home'], ['保安の練習', '#learn'], [c.title, '']]) + window.GK_LEARN.caseHtml(c);
+    window.GK_LEARN.bind(view, c, {
+      contacts: function () { return data.contacts || []; },
+      save: function (rec) {
+        data.learn = data.learn || { answers: [] };
+        data.learn.answers.push(rec);
+        data.learn.answers = data.learn.answers.slice(-300);
+        window.GK_STORE.save(data);
+      }
+    });
+  }
   function renderMissing() {
     view.innerHTML = '<div class="empty"><p>このページは見つかりませんでした。</p><p><a href="#home">ホームへ戻る</a></p></div>';
   }
@@ -1025,6 +1045,7 @@ var GK_APP_VERSION = '1.6';
     else if (h === 'plan') renderPlan();
     else if (h === 'docs') renderDocs();
     else if (h === 'contacts') renderContacts();
+    else if (h === 'learn') renderLearnList();
     else if (/^docs-add/.test(h)) { renderDocAdd(h.slice(9)); }
     else {
       var i = h.indexOf('-'), kind = h.slice(0, i), id = h.slice(i + 1);
@@ -1037,6 +1058,7 @@ var GK_APP_VERSION = '1.6';
       else if (kind === 'howto') renderHowto(id);
       else if (kind === 'scene') renderScene(id);
       else if (kind === 'myplan') renderMyPlan(id);
+      else if (kind === 'learn') renderLearn(id);
       else if (kind === 'tool' && window.GK_TOOLS.find(id)) {
         var tl = window.GK_TOOLS.find(id);
         view.innerHTML = window.GK_TOOLS.pageHtml(tl, toolCtx());
@@ -1457,6 +1479,7 @@ var GK_APP_VERSION = '1.6';
       var nb = view.querySelector('[data-star="' + sp.replace(/"/g, '') + '"]'); if (nb) nb.focus();
       return;
     }
+    if (e.target.closest('[data-learn-clear]')) { data.learn = { answers: [] }; window.GK_STORE.save(data); renderConfig(); return; }
     if (e.target.closest('[data-recent-clear]')) { data.recent = []; window.GK_STORE.save(data); renderConfig(); return; }
     var dul = e.target.closest('[data-doc-unlink]');
     if (dul) {
