@@ -974,3 +974,8 @@ body.immersive .fig-card { border: 0; padding: 0; background: transparent; }
 .tguide img { width: 52px; height: auto; flex: none; image-rendering: pixelated; }
 .tguide-say { position: relative; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--paper); color: var(--paper-ink); font-size: 15px; }
 .tguide-say::before { content: ""; position: absolute; left: -7px; bottom: 12px; border: 7px solid transparent; border-right-color: var(--paper); border-left: 0; }
+/* 操作・手順：始める前に（前提・許可）・下書きの印 */
+.pre-box { border: 2px solid var(--gold); border-radius: 12px; background: var(--bg-raise); padding: 12px 14px; }
+.pre-box h2 { margin: 0 0 6px; font-size: 17px; color: var(--gold); }
+.pre-box ul { margin: 0; }
+.draft-note { margin: 0; }

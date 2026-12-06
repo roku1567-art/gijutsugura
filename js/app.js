@@ -1,10 +1,10 @@
 // 技術蔵：画面の行き来と、まとめページの表示。
-var GK_APP_VERSION = '1.7';
+var GK_APP_VERSION = '1.8';
 // 画面のアドレス：#home / #shelf-<棚> / #field-<分野> / #item-<項目> / #docs / #docs-add(-<項目>) / #doc-<資料> / #search / #add / #config
 (function () {
   var data = window.GK_STORE.load();
   var ICON = window.GK_ICONS;
-  var GROUP_NAME = { trouble: '設備別のトラブル', test: '試験方法' };
+  var GROUP_NAME = { proc: '操作・手順', trouble: '設備別のトラブル', test: '試験方法' };
   var STATUS = {
     checked: { label: '確認済み', cls: 'ok' },
     'needs-check': { label: '要確認', cls: 'warn' }
@@ -191,7 +191,7 @@ var GK_APP_VERSION = '1.7';
     html += '<header class="page-head"><h1>' + esc(s.name) + '<span class="role' + (s.role === 'メイン' ? ' main' : '') + '">' + esc(s.role) + '</span></h1>' +
       '<p class="page-note">' + esc(s.note) + '</p></header>';
     html += sceneBanner();
-    ['trouble', 'test'].forEach(function (g) {
+    ['proc', 'trouble', 'test'].forEach(function (g) {
       var list = fieldsOf(id, g);
       if (!list.length) return;
       html += '<h2 class="group-title">' + GROUP_NAME[g] + '</h2><div class="field-list">' + list.map(function (f) {
@@ -294,7 +294,11 @@ var GK_APP_VERSION = '1.7';
     function list(arr) { return '<ul class="points">' + arr.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>'; }
     var safety = it.safety || [], toolList = it.toolList || [], checksList = it.checks || [];
 
+    // 下書きの印：元の資料・現場で確かめるまで出す（操作・手順のページ）
+    if (it.draftNote) add('<p class="caution draft-note"><span class="caution-mark" aria-hidden="true">!</span>' + esc(it.draftNote) + '</p>');
     if (it.summary.length) add(section('summary', '要点', null, list(it.summary), true));
+    // 始める前に（前提・許可）：たたまずに出す
+    if ((it.pre || []).length) add('<section class="pre-box" aria-labelledby="pre-h"><h2 id="pre-h">始める前に（前提・許可）</h2>' + list(it.pre) + '</section>');
 
     // 安全の注意：たたまずに、いつも開いた形で出す
     if (safety.length) {
@@ -623,7 +627,7 @@ var GK_APP_VERSION = '1.7';
     var out = [];
     data.items.forEach(function (it) {
       var head = norm([it.name].concat(it.aliases).join(' '));
-      var body = norm([].concat(it.summary,
+      var body = norm([].concat(it.summary, it.pre || [],
         it.steps.map(function (x) { return x.text + x.caution; }),
         it.values.map(function (v) { return v.name + v.value + v.source; }),
         it.cases.map(function (c) { return c.what + c.cause + c.action; }), it.memo).join(' '));
