@@ -59,7 +59,7 @@
         ] },
       { id: 'gate', no: 7, name: '門', real: '出入口。巡回はここから', box: [42.4, 76.4, 58.6, 88.9],
         closeups: [
-          { id: 'gate', title: '門とフェンス', img: 'img/gate-closeup.webp', w: 900, h: 900, lamps: [], names: [],
+          { id: 'gate', title: '門とフェンス', img: 'img/gate-closeup.webp', w: 880, h: 880, lamps: [], names: [],
             note: '鍵（かんぬき）と、無地の札。札に書くこと・鍵の管理は現場の決まりで要確認。',
             alt: '金網のフェンスと、かんぬき付きの扉。右のフェンスに無地の札。' }
         ] }
