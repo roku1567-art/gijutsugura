@@ -20,7 +20,15 @@
     note: '絵は「たとえ」です。台数・配線・建物の形は演出で、実際の配線図ではありません。',
     areas: [
       { id: 'ems', no: 1, name: 'EMSの司令所', real: 'アグリゲーターのEMS。遠くから蓄電池に指令を出す（絵ではフェンスの外の建物）', box: [44.9, 11.5, 62.0, 25.2] },
-      { id: 'kanjo', no: 2, name: '連系の関所', real: '1号柱。電力会社の線（系統）とのつなぎ目。責任の境目は要確認', box: [9.8, 21.7, 15.6, 52.2] },
+      { id: 'kanjo', no: 2, name: '連系の関所', real: '1号柱。電力会社の線（系統）とのつなぎ目。責任の境目は要確認', box: [9.8, 21.7, 15.6, 52.2],
+        closeups: [
+          { id: 'breaker', title: '1号柱のブレーカーの箱（例）', img: 'img/kanjo-breaker.webp', w: 880, h: 880, lamps: [], names: [],
+            note: '柱に付いた箱の中のブレーカー。この現場に何が付いているか・だれの持ち物かは要確認。',
+            alt: 'コンクリートの柱に取り付けた箱。扉を開けると、3つの極のある黒いブレーカー。下から配管が出る。' },
+          { id: 'meter', title: 'メーターの箱（例）', img: 'img/kanjo-meter.webp', w: 880, h: 880, lamps: [], names: [],
+            note: '電力量計が2つ並んだ箱。この現場にあるか・どこにあるか・だれのものかは要確認。',
+            alt: '扉を開けた箱に、表示窓のある電力量計が2つ並ぶ。' }
+        ] },
       { id: 'trans', no: 3, name: 'ダウントランス', real: '変圧器。何Vから何Vか・持ち主は要確認', box: [16.8, 40.0, 28.6, 55.5],
         closeups: [
           { id: 'trans', title: 'ダウントランス', img: 'img/trans-closeup.webp', w: 1448, h: 1086, lamps: [], names: [],
@@ -48,7 +56,11 @@
                 [542, 630, 718, 806].map(function (y) { return [990, y]; }), [542, 630, 718, 806].map(function (y) { return [1329, y]; })),
             groups: [['各列の上のコントローラー（4台）', 0, 4], ['モジュール（18台）', 4, 22]],
             note: '各列の上にコントローラー（細長い灯とレバー）、その下にモジュール。灯の意味は要確認。',
-            alt: '実物に近い蓄電池の絵。4列の棚に白いモジュールが左から5・5・4・4段。各列の上に同じ形のコントローラー。' }
+            alt: '実物に近い蓄電池の絵。4列の棚に白いモジュールが左から5・5・4・4段。各列の上に同じ形のコントローラー。' },
+          { id: 'ctrl', title: 'コントローラーの正面', img: 'img/bat-ctrl.webp', w: 1303, h: 512, r: 10,
+            lamps: [[257, 283, 214, 24]], names: ['細長い灯'],
+            note: '細長い灯と、レバー式のスイッチ。列ごとに1台か、まとめて1台かは要確認。レバーの操作は手順書で確かめる。',
+            alt: '白い横長の箱。左に細長い表示灯、右にレバー式のスイッチ。' }
         ] },
       { id: 'comm', no: 6, name: '通信箱', real: '通信の機器（ルーター・SIMなど。中身は要確認）。遠隔画面へデータを送る', box: [12.1, 56.8, 21.6, 75.0],
         closeups: [
@@ -106,7 +118,7 @@
           pcs: [{ t: '14:00', text: '指令値 0 kW を受けて、実績 0 kW。運転の表示は「待機」（例）。停止の履歴なし。', kind: 'train', lamps: { pcs: ['green', 'green', 'green', 'green', 'off'], stick: ['green', 'green'] } }],
           kanjo: [{ t: '', text: '系統側の記録：今日はできごとの記録なし（例）。', kind: 'ex' }],
           comm: [{ t: '14:29', text: '遠隔画面の最終更新 14:29。データは届き続けている（例）。', kind: 'ex', lamps: { router: ['green', 'green', 'green-blink', 'green'] } }],
-          bat: [{ t: '14:29', text: '残量 55%。異常の表示なし（例）。', kind: 'train', lamps: { bat: fill(22, 'green') } }]
+          bat: [{ t: '14:29', text: '残量 55%。異常の表示なし（例）。', kind: 'train', lamps: { bat: fill(22, 'green'), ctrl: ['green'] } }]
         },
         keys: ['ems', 'pcs'],
         answer: 'cmd',
@@ -126,7 +138,7 @@
           pcs: [{ t: '14:12', text: '停止。停止の履歴：系統側の異常を検出（仮の名前）。14:12 から実績 0 kW。表示灯：交流が消え、故障・点検が赤（訓練用）。', kind: 'train', lamps: { pcs: ['green', 'green', 'green', 'off', 'red'], stick: ['green', 'green'] } }],
           kanjo: [{ t: '14:12', text: '系統側で電圧が乱れた記録（例）。電力会社の情報：近くで事故（例）。', kind: 'ex' }],
           comm: [{ t: '14:29', text: '遠隔画面の最終更新 14:29。データは届き続けている（例）。', kind: 'ex', lamps: { router: ['green', 'green', 'green-blink', 'green'] } }],
-          bat: [{ t: '14:29', text: '残量 70%。異常の表示なし。待機（例）。', kind: 'train', lamps: { bat: fill(22, 'green') } }]
+          bat: [{ t: '14:29', text: '残量 70%。異常の表示なし。待機（例）。', kind: 'train', lamps: { bat: fill(22, 'green'), ctrl: ['green'] } }]
         },
         keys: ['ems', 'pcs', 'kanjo'],
         answer: 'grid',
