@@ -957,7 +957,7 @@ body.immersive .fig-card { border: 0; padding: 0; background: transparent; }
 .twords dt { font-weight: 700; color: var(--gold); }
 .twords dd { margin: 0; }
 .cu { margin: 0; }
-.cu-box { position: relative; border-radius: 6px; overflow: hidden; border: 3px solid #0a1620; }
+.cu-box { position: relative; background: #0b1a26; border-radius: 6px; overflow: hidden; border: 3px solid #0a1620; }
 .cu-box img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 .cu-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cu-off .cu-box img { filter: grayscale(.6) brightness(.7); }
