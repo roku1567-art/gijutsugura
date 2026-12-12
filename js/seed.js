@@ -8,7 +8,7 @@ window.GK_SEED = function () {
   var d = {
     format: 'gijutsugura',
     version: 10,      // データの形の版（store.js の SCHEMA と同じ）
-    seedVersion: 7,  // 見本の中身の版
+    seedVersion: 8,  // 見本の中身の版
     savedAt: null,
     removedSamples: [],
     site: window.GK_SITE_DEFAULT(), // この現場の設備（基本はパネルなしの低圧の蓄電所。js/plans.js）
@@ -25,6 +25,7 @@ window.GK_SEED = function () {
     // group: trouble＝設備別のトラブル / test＝試験方法
     fields: [
       { id: 'proc', shelf: 'daily', group: 'proc', name: '操作・手順', icon: 'toolbox', order: 0 },
+      { id: 'meter-qa', shelf: 'daily', group: 'proc', name: '計測器の管理', icon: 'meter', order: 1 },
       { id: 'pv', shelf: 'daily', group: 'trouble', name: 'パネル類', icon: 'pv', order: 1 },
       { id: 'pcs', shelf: 'daily', group: 'trouble', name: 'PCS', icon: 'pcs', order: 2 },
       { id: 'battery', shelf: 'daily', group: 'trouble', name: '蓄電池', icon: 'battery', order: 3 },
@@ -241,6 +242,63 @@ window.GK_SEED = function () {
     sources: [{ doc: 'doc-pcs-manual', pages: '電源を入れる順番・起動と停止・点検表の章（ページは手元の版で確かめる）' }],
     memo: '', status: 'needs-check', updated: '2026-12-06'
   });
+  // 計測器の校正と品質管理（2026-12-09 に受け取った技術情報から）。
+  // topics の status：確定＝公式の原文で確かめた / 一般＝一般的な考え方（出典の原文は未確認） / 未確認＝確かめるまで値や決まりを書かない
+  // メーカーごとの書類の取り寄せ方・法令の校正の要件は、公式の資料で確かめるまで載せない
+  d.items.push({
+    id: 'instrument-calibration', field: 'meter-qa', name: '計測器の校正と品質管理（基本）',
+    aliases: ['校正', '検査', '校正証明書', '検査成績書', '試験成績書', 'トレーサビリティ', '体系図', 'JCSS', '製造番号', '代替器', '日常点検', '計測器'],
+    sample: true, tools: ['megger', 'earth', 'tester', 'detector', 'clamp', 'thermo', 'relay', 'withstand'],
+    draftNote: '下書き：一般的な考え方をまとめた案です。「確定」の札は、公式の原文で確かめたものだけに付けています。メーカーごとの書類の取り寄せ方と、法令上の校正の要件は、確かめるまで載せません（要確認）。',
+    summary: [
+      '校正＝標準と比べて「ずれ」を確かめて記録すること。検査＝決めた基準に合うかを見て、合否を決めること',
+      '使う前の点検は「動くか」を見る。ずれの大きさは分からない。それを測るのが定期の校正',
+      '書類は製造番号で機器と結び付く。自分の機器の台帳（校正日・期限・書類の保管）は SOLVIA で管理する'
+    ],
+    topics: [
+      { title: '校正と検査の違い', status: '一般',
+        body: '校正は、計器の示す値と、標準（基準になる器具）の値との関係を確かめる作業。「どれだけずれているか」を数値で残す。検査は、決めた基準（仕様・許される範囲）に入っているかを見て、合格・不合格を決めること。ずれを直す「調整」は、どちらとも別の作業。',
+        source: 'JIS Z 8103（計測用語）の「校正」の定義を、解説資料の引用で確認。規格の原文は未確認', sourceDate: '', checkedOn: '' },
+      { title: '日常点検（使う前の点検）と定期校正の違い', status: '一般',
+        body: '使う前の点検は、使う人がその場で「電池・線・0の表示・反応」などを見て、壊れていないかを確かめるもの。定期の校正は、校正をする所で標準器と比べ、ずれを数値で記録するもの。日常点検で校正の代わりはできない。',
+        source: '一般的な考え方。各機器の取扱説明書で確かめる', sourceDate: '', checkedOn: '' },
+      { title: '3つの書類の役目', status: '一般',
+        body: '校正証明書：校正の結果（ずれ・不確かさ・使った標準器・校正した日）を示す。検査成績書（試験成績書）：決めた基準に合ったか（合否）を示す。トレーサビリティ体系図：その校正が、どの標準器を順にたどって国の標準につながるかを示す図。',
+        source: '一般的な考え方。書類の名前と中身は発行する会社ごとに違うので、実物で確かめる', sourceDate: '', checkedOn: '' },
+      { title: 'JCSSの印が付いた校正証明書', status: '未確認',
+        body: '国の登録を受けた校正事業者（JCSS）が出す、印（標章）付きの校正証明書は、体系図がなくても国の標準につながっていることを示す、とされている。',
+        source: 'NITE（製品評価技術基盤機構）の資料。検索の要約で見ただけで、原文は未確認', sourceDate: '', checkedOn: '' },
+      { title: '新品の「検査日」と「納品日」', status: '未確認',
+        body: '新品には、出荷の前にメーカーで検査した日の書類が付くことが多い。検査日と納品日のあいだが空くことがある。校正の期限を、検査日・納品日・使い始めの日のどれから数えるかは、メーカーの案内と会社の決まりで確かめる。',
+        source: '確かめる資料：メーカーの案内・会社（法人）の決まり', sourceDate: '', checkedOn: '' },
+      { title: '製造番号と校正の履歴', status: '一般',
+        body: '校正の書類には製造番号が書かれ、その1台の記録になる。同じ型でも、別の機器の書類は使えない。機器ごとに、校正した日・結果・次の期限を続けて残すと、ずれの変わり方（だんだんずれてきていないか）も分かる。',
+        source: '一般的な考え方', sourceDate: '', checkedOn: '' },
+      { title: '今ある書類の取り寄せと、もう一度の校正', status: '一般',
+        body: '前に校正したときの書類を取り寄せるのは、「その時点の結果」の写しをもらうこと。今の状態は分からない。もう一度校正に出すのは、今のずれを測り直すこと。期限が切れた機器は、書類を取り寄せても期限は延びない。',
+        source: '一般的な考え方。取り寄せの条件はメーカーごとに違う（未確認）', sourceDate: '', checkedOn: '' },
+      { title: '校正に出している間の代替器', status: '未確認',
+        body: '考え方の案：同じ種類で、測る範囲・直流の上限など必要な性能を満たし、校正が期限内のものを使う。点検の記録には、実際に使った機器の製造番号を残す。代替器を用意する方法（予備を持つ・借りる）と記録の決まりは、会社の決まりで確かめる。',
+        source: '確かめる資料：会社（法人）の決まり・保安規程', sourceDate: '', checkedOn: '' },
+      { title: 'メーカーごとの校正書類の取り寄せ方', status: '未確認',
+        body: '公式の案内で確かめるまで、ここには書かない。確かめた内容は、この端末のデータ（資料・メモ）に入れる。',
+        source: '確かめる資料：各メーカーの公式の案内', sourceDate: '', checkedOn: '' },
+      { title: '法令：外部委託の要件に「機械器具を有していること」がある', status: '確定',
+        body: '電気事業法施行規則 第52条の2 に、保安管理業務の外部委託を受ける個人・法人の要件として「別に告示する機械器具を有していること」とある。',
+        source: 'e-Gov法令検索：電気事業法施行規則（平成7年通商産業省令第77号）第52条の2（2026年4月1日施行の版）', sourceDate: '2026-04-01', checkedOn: '2026-12-12' },
+      { title: '法令：どの機械器具か（告示の一覧）・校正の要件', status: '未確認',
+        body: '一覧は「平成15年経済産業省告示第249号」で決まっているとされる。検索の要約では、絶縁抵抗計・接地抵抗計・検電器・継電器試験装置・絶縁耐力試験装置などが並び、設備の種類によって除かれるものがある、とされている。告示の原文と、校正について決まりがあるかは、まだ確かめていない。',
+        source: '確かめる資料：告示第249号の原文・経済産業省の「主任技術者制度に関するQ&A」・所管の産業保安監督部', sourceDate: '', checkedOn: '' }
+    ],
+    checks: ['各機器の製造番号と、校正の書類の製造番号が同じか', '校正の期限が切れていないか（SOLVIA の測定器台帳）', '点検の記録に、使った機器の製造番号を残したか'],
+    steps: [], toolList: [], safety: [],
+    values: [
+      { name: '校正の周期（機器ごと）', value: '（空欄）', unit: '', kind: '', article: '', source: 'メーカーの推奨・会社の決まり', checkedOn: null },
+      { name: '期限を数え始める日（検査日・納品日・使い始め）', value: '（空欄）', unit: '', kind: '', article: '', source: 'メーカーの案内・会社の決まり', checkedOn: null }
+    ],
+    valuesNote: '確かめるまで空欄のまま（要確認）。',
+    ai: [], cases: [], sources: [], memo: '', status: 'needs-check', updated: '2026-12-12'
+  });
   // 3-3：見出しだけの項目（中身はあとで本人が書く）。id は変えない
   [
     ['elb-trip-test', 'test', '漏電ブレーカーの動作確認', ['漏電遮断器', 'ELCB', 'ろうでん'], ['elb']],
@@ -267,7 +325,7 @@ window.GK_SEED = function () {
   });
   // 場面（build 竣工 / annual 年次 / daily 日常 / trouble トラブル）。1つの項目が複数の場面に入ってよい
   var SC = {
-    'pcs-stop': ['trouble'], 'pre-work-check': ['daily', 'annual'], 'pcs-start-stop': ['daily', 'annual'], 'insulation-test': ['build', 'annual', 'trouble'],
+    'pcs-stop': ['trouble'], 'pre-work-check': ['daily', 'annual'], 'pcs-start-stop': ['daily', 'annual'], 'instrument-calibration': ['build', 'annual', 'daily'], 'insulation-test': ['build', 'annual', 'trouble'],
     'ocr-relay': ['build', 'annual'], 'dgr-relay': ['build', 'annual'],
     'elb-trip-test': ['build', 'annual'], 'insulation-fault-locate': ['trouble'],
     'thermo-inspection': ['daily', 'annual', 'trouble'], 'battery-voltage-temp': ['daily', 'annual'],

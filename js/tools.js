@@ -17,6 +17,7 @@
     { id: 'megger', name: 'メガ', full: '絶縁抵抗計', icon: 'meter', unit: 'MΩ', main: true, anim: 'megger-use',
       dc: '直流側の最大電圧（機器の仕様で確かめる）に使える型か確かめる。測る電圧はメーカーの指示に従う',
       measures: '電線と大地（または電線どうし）の間の絶縁抵抗',
+      precheck: ['電池の残りを確かめる', '測る線（リード）に、きず・割れがないか', '線の先どうしをつないで、0 Ω近くになるか', '線を離して、∞（上限）になるか'],
       use: {
         build: ['交流側・直流側・変圧器（3か所）の絶縁を測る', 'doc'],
         annual: ['停電して、絶縁を測る', 'doc'],
@@ -24,9 +25,10 @@
       },
       cautions: ['停電・検電してから測る', 'PCSや監視装置などの電子機器は外す', '測ったあとは放電する'],
       checks: [DC_CHECK, '低圧だけの現場なら、低圧用の絶縁抵抗計でよい（主任技術者制度に関するQ&A 3.2）'] },
-    { id: 'tester', name: 'テスター', full: '回路計', icon: 'tester', unit: 'V・Ω', main: true,
+    { id: 'tester', name: 'テスター', full: '回路計（デジタルマルチメータ）', icon: 'tester', unit: 'V・Ω', main: true,
       dc: '直流の上限（現場の直流側の最大電圧まで測れるか）と安全の区分を、型ごとに確かめる',
       measures: '電圧・抵抗・つながっているか（導通）・極性（＋と－）',
+      precheck: ['電池の残りと、測る線のきず・先のゆるみ', '線の先どうしをつないで、0 Ω近くになるか（導通・抵抗）', '電圧の分かっている所（コンセントなど）で、正しい値が出るか', 'ヒューズが切れていないか（電流を測る型）'],
       use: {
         build: ['電圧・導通・極性を確かめる', 'doc'],
         annual: ['停電の確認、電圧の確認', 'doc'],
@@ -38,6 +40,7 @@
     { id: 'detector', name: '検電器', full: '検電器', icon: 'detector', unit: '有無', main: true,
       dc: '交流用だけの検電器では、直流を検電できない。直流（蓄電池・PCSの直流側。最大電圧は機器の仕様で確かめる）に使える検電器か必ず確かめる',
       measures: '電気が来ているかどうか',
+      precheck: ['本体の割れ・汚れがないか、電池の残り', '確認のボタン（あれば）で、光る・鳴るか', '電気の来ている所で反応するか。使う前と使ったあとの両方で'],
       use: {
         build: ['作業の前に、電気が来ていないかを確かめる', 'doc'],
         annual: ['停電の確認', 'doc'],
@@ -48,6 +51,7 @@
     { id: 'clamp', name: 'クランプ', full: 'クランプメーター（漏電も測れる型）', icon: 'clamp', unit: 'A・mA', main: true,
       dc: '直流を測れる型（DC対応）か確かめる。交流だけの型では直流側の電流は測れない',
       measures: '電線をはさんで、流れている電流や漏れている電流',
+      precheck: ['電池の残り、はさむ所（先の合わせ目）にごみ・すき間がないか', '何もはさまずに、0 になるか（0 合わせ）', '漏れ電流を測るときは、小さな電流の範囲（レンジ）を選べるか'],
       use: {
         daily: ['停電せずに、漏れ電流を測る（見回り）', 'guess'],
         trouble: ['動いたまま、漏れている電流を探す。直流側は直流を測れる型で', 'guess']
@@ -56,6 +60,7 @@
       checks: ['会社でそろえるか決める'] },
     { id: 'earth', name: '接地抵抗', full: '接地抵抗計', icon: 'earthTester', unit: 'Ω', main: true,
       measures: '接地（アース）と大地の間の抵抗',
+      precheck: ['電池の残り', '測る線・補助の棒（補助極）に、きず・さびがないか', '点検用の機能（あれば）で、正しく動くか（説明書で確かめる）'],
       use: {
         build: ['接地の値が、決められた値以下かを測る', 'doc'],
         annual: ['接地抵抗を測り、竣工の値・前回の値と比べる', 'doc']
@@ -88,6 +93,7 @@
       ] },
     { id: 'thermo', name: 'サーモカメラ', full: '赤外線で温度を画にするカメラ', icon: 'thermo', unit: '℃', main: true,
       measures: '離れた所から、広い範囲の表面の温度を画で見て、熱い所を探す',
+      precheck: ['電池の残り、レンズの汚れ', '放射率の設定と、時刻の設定（記録に残るため）', '温度の分かっている物を写して、大きくずれていないか（目安）'],
       use: {
         daily: ['見回りで、漏電ブレーカーの端子や、充電・放電中に熱を持った所を見る', 'doc'],
         annual: ['締め直しの前後で、端子の熱を比べる', 'guess'],
@@ -123,12 +129,21 @@
       checks: ['会社でそろえるか決める', '試験をすることは資料にあるが、道具は器具の一覧にない'] },
     { id: 'relay', name: '継電器試験器', full: '継電器試験器（高圧の保護継電器の試験）', icon: 'relay', unit: 'A・秒',
       measures: '保護継電器（OCR・DGRなど）が、決めた電流・時間で動くか',
+      precheck: ['本体・線のきず、接地の線', '出力を止めるボタン（非常停止）が効くか', '時間を測る部分（タイマー）が動くか'],
       use: {
         build: ['保護継電器の試験と、遮断器が実際に切れる連動試験（キュービクルがあるとき）', 'guess'],
         annual: ['保護継電器の試験と連動試験（キュービクルがあるとき）', 'guess']
       },
       cautions: ['CTの二次側を開けたままにしない。外す前に短絡', '連動試験では本当に遮断器が切れる。停電の範囲を確かめてから'],
       checks: ['低圧だけの蓄電所（キュービクルなし）では、ふつう使わない'] },
+    { id: 'withstand', name: '耐圧試験器', full: '絶縁耐力試験装置（高圧の設備の試験）', icon: 'hv', unit: 'kV・分',
+      measures: '高圧の設備が、決めた高い電圧に、決めた時間たえられるか（絶縁耐力）',
+      precheck: ['接地の線をつなげるか、線のきず', '出力を止めるボタン（非常停止）と、安全の仕組み（インターロック）が効くか', '出力を 0 から少しずつ上げられるか', '放電棒を用意したか'],
+      use: {
+        build: ['高圧の設備の竣工で、絶縁耐力を試す（キュービクルがあるとき）', 'guess']
+      },
+      cautions: ['とても高い電圧を出す。試験中は区切って、まわりに人を入れない', '試験のあとは、放電してから触る'],
+      checks: ['低圧だけの蓄電所（キュービクルなし）では、ふつう使わない', '試験の電圧と時間は、しくみ図鑑の「耐圧試験」と技術基準の解釈で確かめる'] },
     { id: 'phase', name: '検相器', full: '検相器', icon: 'phase', unit: '相順',
       measures: '三相の順番（相順）が正しいか',
       use: { build: ['三相の順番が正しいかを確かめる', 'guess'] },
@@ -255,6 +270,14 @@
       }
       (t.tips || []).forEach(function (g) { html += '<section class="panel"><h2>' + esc(g.h) + '</h2><ul class="points">' + g.items.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></section>'; });
       if (t.checks.length) html += '<section class="panel"><h2>確かめるところ</h2><ul class="points">' + t.checks.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></section>';
+      // この機器の管理（使う前の点検・校正）。校正の考え方は共通の項目にまとめる。自分の機器の台帳は SOLVIA
+      if (t.precheck && t.precheck.length) {
+        html += '<section class="panel"><h2>この機器の管理（使う前の点検・校正）</h2>' +
+          '<h3 class="sub-h">使う前の点検 <span class="basis guess">一般のやり方・要確認</span></h3><ul class="points">' + t.precheck.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+          '<p class="muted small">やり方の細かいところは、その機器の取扱説明書で確かめる。使う前の点検は「動くか」を見るもので、ずれの大きさは分からない（それを測るのが校正）。</p>' +
+          '<h3 class="sub-h">校正</h3><ul class="points"><li>校正の周期：空欄（メーカーの推奨・会社の決まりで確かめる。要確認）</li><li>校正の書類は製造番号で機器と結び付く。自分の機器の製造番号・校正日・期限は SOLVIA の測定器台帳で管理する</li></ul>' +
+          '<p class="muted small">校正と検査の違い・書類の役目・代替器の考え方は、下の「この道具を使う項目」の「計測器の校正と品質管理（基本）」へ。</p></section>';
+      }
       html += '<section class="panel"><h2>手持ちの型番</h2><p class="muted">未登録。型番と仕様（直流の上限など）は、端末の中のデータで登録します（第2段階）。</p></section>';
       html += '<section class="panel"><h2>この道具を使う項目</h2>' + (items.length ? '<div class="item-list">' + items.map(function (it) {
         return '<a class="item-row" href="#item-' + it.id + '"><span class="item-main"><span class="item-name">' + esc(it.name) + '</span><span class="item-sum">' + esc(it.summary[0] || '') + '</span></span>' + ctx.badge(it.status) + '</a>';

@@ -1,5 +1,5 @@
 // 技術蔵：画面の行き来と、まとめページの表示。
-var GK_APP_VERSION = '1.8';
+var GK_APP_VERSION = '1.9';
 // 画面のアドレス：#home / #shelf-<棚> / #field-<分野> / #item-<項目> / #docs / #docs-add(-<項目>) / #doc-<資料> / #search / #add / #config
 (function () {
   var data = window.GK_STORE.load();
@@ -297,6 +297,15 @@ var GK_APP_VERSION = '1.8';
     // 下書きの印：元の資料・現場で確かめるまで出す（操作・手順のページ）
     if (it.draftNote) add('<p class="caution draft-note"><span class="caution-mark" aria-hidden="true">!</span>' + esc(it.draftNote) + '</p>');
     if (it.summary.length) add(section('summary', '要点', null, list(it.summary), true));
+    // 知っておくこと：1つずつ「確定／一般／未確認」の札と、出典・確かめた日を出す
+    if ((it.topics || []).length) {
+      var TCLS = { '確定': 'ok', '一般': 'gen', '未確認': 'warn' };
+      add(section('topics', '知っておくこと', it.topics.length, '<ul class="topics">' + it.topics.map(function (t) {
+        return '<li class="topic"><p class="topic-h"><span class="tstat tstat-' + (TCLS[t.status] || 'warn') + '">' + esc(t.status || '未確認') + '</span><b>' + esc(t.title) + '</b></p>' +
+          '<p>' + esc(t.body) + '</p><p class="topic-src">出典：' + esc(t.source || '（なし）') +
+          (t.sourceDate ? '／公表・版：' + esc(t.sourceDate) : '') + '／確かめた日：' + esc(t.checkedOn || '未確認') + '</p></li>';
+      }).join('') + '</ul><p class="muted small">確定＝公式の原文で確かめた／一般＝一般的な考え方（原文は未確認）／未確認＝確かめるまで決まりや値として使わない</p>', true));
+    }
     // 始める前に（前提・許可）：たたまずに出す
     if ((it.pre || []).length) add('<section class="pre-box" aria-labelledby="pre-h"><h2 id="pre-h">始める前に（前提・許可）</h2>' + list(it.pre) + '</section>');
 
@@ -627,7 +636,7 @@ var GK_APP_VERSION = '1.8';
     var out = [];
     data.items.forEach(function (it) {
       var head = norm([it.name].concat(it.aliases).join(' '));
-      var body = norm([].concat(it.summary, it.pre || [],
+      var body = norm([].concat(it.summary, it.pre || [], (it.topics || []).map(function (t) { return t.title + t.body; }),
         it.steps.map(function (x) { return x.text + x.caution; }),
         it.values.map(function (v) { return v.name + v.value + v.source; }),
         it.cases.map(function (c) { return c.what + c.cause + c.action; }), it.memo).join(' '));
