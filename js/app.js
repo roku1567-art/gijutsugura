@@ -1,5 +1,5 @@
 // 技術蔵：画面の行き来と、まとめページの表示。
-var GK_APP_VERSION = '1.15';
+var GK_APP_VERSION = '1.16';
 // 画面のアドレス：#home / #shelf-<棚> / #field-<分野> / #item-<項目> / #docs / #docs-add(-<項目>) / #doc-<資料> / #search / #add / #config
 (function () {
   var data = window.GK_STORE.load();
@@ -295,11 +295,13 @@ var GK_APP_VERSION = '1.15';
       '<header class="item-head"><h1>' + esc(it.name) + '</h1></header>' +
       window.GK_EDITOR.html(it, { tree: window.GK_TREE, isDaily: (field(it.field) || {}).shelf === 'daily', fields: fl, tools: window.GK_TOOLS.TOOLS.map(function (t) { return { id: t.id, name: t.name }; }), docs: data.docs.map(function (d) { return { id: d.id, name: d.name }; }) });
   }
+  // 見本の絵・あみだ（コード側の物）。書き直した見本にも出す
   var seedFigMap = null;
-  function seedLeadFigs(id) {
-    if (!seedFigMap) { seedFigMap = {}; window.GK_SEED().items.forEach(function (x) { if (x.leadFigs) seedFigMap[x.id] = x.leadFigs; }); }
-    return seedFigMap[id] || null;
+  function seedOf(id) {
+    if (!seedFigMap) { seedFigMap = {}; window.GK_SEED().items.forEach(function (x) { seedFigMap[x.id] = { leadFigs: x.leadFigs || null, amida: x.amida || null }; }); }
+    return seedFigMap[id] || {};
   }
+  function seedLeadFigs(id) { return seedOf(id).leadFigs || null; }
   function renderItem(id) {
     var it = item(id);
     if (!it) return renderMissing();
@@ -325,6 +327,8 @@ var GK_APP_VERSION = '1.15';
     // 絵（設計思想 ① 絵から入る）。書き直した見本にも、見本の絵を出す（絵はコード側にあり、文章ではないため）
     var lf = it.leadFigs || (it.origin === 'sample' ? seedLeadFigs(it.id) : null);
     if (lf && window.GK_LEADFIG) add(window.GK_LEADFIG.html(lf));
+    var am = it.amida || (it.origin === 'sample' ? seedOf(it.id).amida : null);
+    if (am && window.GK_AMIDA) add(window.GK_AMIDA.html(am));
     if (it.summary.length) add('<section class="lead" aria-label="要点">' + list(it.summary) + '</section>');
     if (window.GK_ZUKAN_FOR(it).length) add('<p class="aliases lead-pics"><span class="aliases-label">絵で見る</span>' + zukanChips(window.GK_ZUKAN_FOR(it)) + '</p>');
     // 始める前に（前提・許可）：たたまずに出す

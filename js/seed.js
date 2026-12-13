@@ -8,7 +8,7 @@ window.GK_SEED = function () {
   var d = {
     format: 'gijutsugura',
     version: 11,      // データの形の版（store.js の SCHEMA と同じ）
-    seedVersion: 10,  // 見本の中身の版
+    seedVersion: 11,  // 見本の中身の版
     savedAt: null,
     removedSamples: [],
     site: window.GK_SITE_DEFAULT(), // この現場の設備（基本はパネルなしの低圧の蓄電所。js/plans.js）
@@ -43,6 +43,7 @@ window.GK_SEED = function () {
       {
         id: 'pcs-stop',
         field: 'pcs',
+        amida: 'pcs-stop-first',
         name: 'PCSの停止',
         aliases: ['パワコン', 'PCS', 'インバーター', 'パワコン停止', 'エラー表示'],
         sample: true,

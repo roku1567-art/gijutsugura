@@ -1057,3 +1057,25 @@ body.immersive .fig-card { border: 0; padding: 0; background: transparent; }
 .cf-say { margin: 8px 0 0; font-size: .9rem; }
 .cf-tl-break { position: absolute; left: 50%; top: 27px; transform: translateX(-50%); padding: 0 4px; background: var(--bg-raise); font-size: .7rem; color: var(--ink-dim); white-space: nowrap; }
 .cf-tl-lab.up2 { transform: translateX(-50%); }
+/* 判断のあみだくじ */
+.am { background: var(--bg-raise); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin: 14px 0 4px; }
+.am-path { list-style: none; margin: 0 0 10px; padding: 0 0 0 12px; border-left: 3px solid var(--gold); display: grid; gap: 6px; }
+.am-back { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: inherit; text-align: left; }
+.am-back > :not(.am-no) { grid-column: 2; }
+.am-past.decided .am-back { border-color: var(--gold); background: rgba(230, 192, 99, .14); }
+.am-no { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--line); font-size: .8rem; grid-row: span 4; }
+.am-no.on { background: var(--gold); color: var(--paper-ink); margin-right: 8px; flex: none; }
+.am-q { font-size: .85rem; color: var(--ink-dim); }
+.am-ans { font-weight: 700; }
+.am-why { font-size: .78rem; color: var(--ink-dim); }
+.am-ret { font-size: .75rem; color: var(--gold); justify-self: end; }
+.am-qnow { display: flex; align-items: center; font-weight: 700; margin: 4px 0 8px; }
+.am-choices { display: grid; gap: 8px; }
+.am-choice { display: grid; gap: 2px; min-height: 52px; padding: 10px 12px; border: 1px solid var(--gold); border-radius: 12px; background: var(--bg); color: var(--ink); font: inherit; text-align: left; }
+.am-choice small { color: var(--ink-dim); font-size: .78rem; }
+.am-end { padding: 12px; border-radius: 12px; border: 2px solid var(--warn); background: var(--warn-bg); }
+.am-end.am-watch { border-color: var(--ok); background: var(--ok-bg); }
+.am-end h3 { margin: 2px 0 6px; font-size: 1.05rem; }
+.am-end ul { margin: 0 0 8px; padding-left: 1.2em; }
+.am-kind { margin: 0; font-size: .8rem; color: var(--ink-dim); }
+.am-note { font-size: .82rem; color: var(--ink-dim); margin: 6px 0 0; }
