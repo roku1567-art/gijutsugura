@@ -999,3 +999,13 @@ body.immersive .fig-card { border: 0; padding: 0; background: transparent; }
 .axes-help { margin: 4px 0 8px; font-size: 13px; color: var(--ink-dim); }
 .axes-help summary { cursor: pointer; }
 .axes-help ul { margin: 6px 0 0; padding-left: 1.2em; }
+/* まとめページの階層：要点は畳まずに見せる。根拠・記録は下の層 */
+.lead { margin: 14px 0 4px; }
+.lead .points { margin: 0; }
+.lead-pics { margin-top: 6px; }
+.axes-note { margin: 4px 0 0; font-size: 13px; color: var(--warn); }
+.layer-title { margin-top: 28px; }
+.topic details summary { list-style: none; cursor: pointer; }
+.topic details summary::-webkit-details-marker { display: none; }
+.topic details summary b::after { content: ' ›'; color: var(--ink-dim); }
+.topic details[open] summary b::after { content: ' ⌄'; }

@@ -1,5 +1,5 @@
 // 技術蔵：画面の行き来と、まとめページの表示。
-var GK_APP_VERSION = '1.10';
+var GK_APP_VERSION = '1.11';
 // 画面のアドレス：#home / #shelf-<棚> / #field-<分野> / #item-<項目> / #docs / #docs-add(-<項目>) / #doc-<資料> / #search / #add / #config
 (function () {
   var data = window.GK_STORE.load();
@@ -87,7 +87,7 @@ var GK_APP_VERSION = '1.10';
   //  色の役目：緑＝済んでいる、黄＝気を付ける、灰＝まだ手を付けていない（気付かせる必要は小さい）
   function axes(it) {
     var content = it.stub && !(it.summary || []).length ? { label: '見出しだけ', cls: 'gray' } :
-      it.status === 'checked' ? { label: '確認済み', cls: 'ok' } : { label: '下書き', cls: 'warn' };
+      it.status === 'checked' ? { label: '確認済み', cls: 'ok' } : { label: it.sample ? '下書き（見本）' : '下書き', cls: 'warn' };
     var tc = { '確定': 0, '一般': 0, '未確認': 0 }, vOk = 0, vNo = 0;
     (it.topics || []).forEach(function (t) { tc[t.status in tc ? t.status : '未確認'] += 1; });
     (it.values || []).forEach(function (v) { var empty = !String(v.value || '').replace(/[（）()]|空欄/g, '').trim(); if (v.checkedOn && !empty) vOk += 1; else vNo += 1; });
@@ -112,8 +112,10 @@ var GK_APP_VERSION = '1.10';
     function chip(name, x) { return '<span class="axis"><small>' + name + '</small><span class="badge ' + x.cls + '">' + x.label + '</span></span>'; }
     return '<div class="axes">' + chip('中身', a.content) + chip('出典', a.source) + (a.site ? chip('現場との照合', a.site) : '') + '</div>' +
       (a.source.detail ? '<p class="axes-detail">' + esc(a.source.detail) + '</p>' : '') +
+      (it.draftNote ? '<p class="axes-note">' + esc(String(it.draftNote).replace(/^下書き：/, '')) + '</p>' :
+        it.sample && it.status !== 'checked' ? '<p class="axes-note">アプリに入っている見本の文章です。現場で使う前に確かめて、書き換えてください。</p>' : '') +
       '<details class="axes-help"><summary>札の見方</summary><ul>' +
-      '<li><b>中身</b>：下書き＝まだ本人が確かめていない／確認済み＝本人が中身を確かめた／見出しだけ＝中身がまだない</li>' +
+      '<li><b>中身</b>：下書き＝まだ本人が確かめていない（見本＝アプリに入っている文章）／確認済み＝本人が中身を確かめた／見出しだけ＝中身がまだない</li>' +
       '<li><b>出典</b>：話題と大事な数値の、出典の確かさ。確定＝公式の原文で確かめた／一部確定＝確かめていないものが残る／未確認＝まだ1つも確かめていない／記録なし＝話題も数値もない</li>' +
       (a.site ? '<li><b>現場との照合</b>：この現場（自社の蓄電所）のやり方・設備と照らし合わせたか</li>' : '') +
       '<li>色：緑＝済んでいる／黄＝気を付ける／灰＝まだ手を付けていない</li></ul></details>';
@@ -298,46 +300,24 @@ var GK_APP_VERSION = '1.10';
     if (editId === id) return renderEditor(it);
     var f = field(it.field), s = shelf(f.shelf);
     var html = crumbs([[s.name, '#shelf-' + s.id], [f.name, '#field-' + f.id], [it.name, '']]);
-    if (it.sample) html += '<p class="sample-banner" role="note"><b>見本・仮の内容</b>中身は確かめていない仮の文章です。現場で使う前に書き換えてください。</p>';
     noteSeen('item', it.id);
     html += '<header class="item-head"><div class="item-title"><h1>' + esc(it.name) + '</h1><button type="button" class="btn edit-btn" data-edit-start>✎ 書き直す</button></div>' +
       '<div class="star-row">' + starBtn('item', it.id) + '</div>' +
-      axesRow(it) + '<div class="meta">' + (it.internal ? '<span class="mark-internal">社内の記録</span>' : '') + '<span class="updated">最終更新 ' + fmtDate(it.updated) + '</span></div>' +
-      '<div class="freq-pick scene-item" role="group" aria-label="場面"><span class="aliases-label">場面</span>' + window.GK_SCENES.map(function (x) {
-        var on = (it.scenes || []).indexOf(x.id) >= 0;
-        return '<button type="button" class="freq-btn s-' + x.id + (on ? ' on' : '') + '" data-item-scene="' + x.id + '" aria-pressed="' + on + '">' + x.name + '</button>';
-      }).join('') + '</div>' +
-      (f.group === 'trouble' && !it.testItem ? '<div class="freq-pick" role="group" aria-label="よく起きる度合い"><span class="aliases-label">よく起きる度合い</span>' +
-        [['high', '多い'], ['mid', 'ふつう'], ['low', '少ない'], ['', '未設定']].map(function (o) {
-          return '<button type="button" class="freq-btn' + ((it.freq || '') === o[0] ? ' on' : '') + '" data-freq="' + o[0] + '" aria-pressed="' + ((it.freq || '') === o[0]) + '">' + o[1] + '</button>';
-        }).join('') + '</div>' : '') +
-      (it.aliases.length ? '<p class="aliases"><span class="aliases-label">別名</span>' + it.aliases.map(function (a) { return '<span class="alias">' + esc(a) + '</span>'; }).join('') + '</p>' : '') +
-      (window.GK_ZUKAN_FOR(it).length ? '<p class="aliases"><span class="aliases-label">しくみ図鑑</span>' + zukanChips(window.GK_ZUKAN_FOR(it)) + '</p>' : '') +
-      ((it.tools || []).length ? '<p class="aliases"><span class="aliases-label">使う道具</span>' + it.tools.map(function (tid) {
-        var t = window.GK_TOOLS.find(tid);
-        return t ? '<a class="alias tool-link" href="#tool-' + tid + '">' + esc(t.name) + '</a>' : '';
-      }).join('') + '</p>' : '') +
+      axesRow(it) +
       '</header>';
 
-    // 並び：要点 → 安全の注意 → 道具・測定器 → 手順書 → 確かめるところ → 大事な数値 → 動きで見る → 過去事例 → AIアドバイス → 元資料 → メモ
+    // 階層（設計思想②）：
+    //  1 見えている：題・札・要点・絵で見る ／ いつも開いている：始める前に・安全の注意（安全に関わるので畳まない）
+    //  2〜4 畳む：手順書（操作・手順の項目だけ最初から開く）・知っておくこと（題と札だけ。押すと本文）・道具・確かめるところ・数値・動きで見る・事例
+    //  5 根拠・記録：元資料・AIアドバイス・メモ・この項目の情報（場面・別名・更新日）
     // 中身が空の区切りは出さない
     var shown = 0;
     function add(part) { if (part) { html += part; shown += 1; } }
     function list(arr) { return '<ul class="points">' + arr.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>'; }
     var safety = it.safety || [], toolList = it.toolList || [], checksList = it.checks || [];
 
-    // 下書きの印：元の資料・現場で確かめるまで出す（操作・手順のページ）
-    if (it.draftNote) add('<p class="caution draft-note"><span class="caution-mark" aria-hidden="true">!</span>' + esc(it.draftNote) + '</p>');
-    if (it.summary.length) add(section('summary', '要点', null, list(it.summary), true));
-    // 知っておくこと：1つずつ「確定／一般／未確認」の札と、出典・確かめた日を出す
-    if ((it.topics || []).length) {
-      var TCLS = { '確定': 'ok', '一般': 'gen', '未確認': 'warn' };
-      add(section('topics', '知っておくこと', it.topics.length, '<ul class="topics">' + it.topics.map(function (t) {
-        return '<li class="topic"><p class="topic-h"><span class="tstat tstat-' + (TCLS[t.status] || 'warn') + '">' + esc(t.status || '未確認') + '</span><b>' + esc(t.title) + '</b></p>' +
-          '<p>' + esc(t.body) + '</p><p class="topic-src">出典：' + esc(t.source || '（なし）') +
-          (t.sourceDate ? '／公表・版：' + esc(t.sourceDate) : '') + '／確かめた日：' + esc(t.checkedOn || '未確認') + '</p></li>';
-      }).join('') + '</ul><p class="muted small">確定＝公式の原文で確かめた／一般＝一般的な考え方（原文は未確認）／未確認＝確かめるまで決まりや値として使わない</p>', true));
-    }
+    if (it.summary.length) add('<section class="lead" aria-label="要点">' + list(it.summary) + '</section>');
+    if (window.GK_ZUKAN_FOR(it).length) add('<p class="aliases lead-pics"><span class="aliases-label">絵で見る</span>' + zukanChips(window.GK_ZUKAN_FOR(it)) + '</p>');
     // 始める前に（前提・許可）：たたまずに出す
     if ((it.pre || []).length) add('<section class="pre-box" aria-labelledby="pre-h"><h2 id="pre-h">始める前に（前提・許可）</h2>' + list(it.pre) + '</section>');
 
@@ -347,6 +327,15 @@ var GK_APP_VERSION = '1.10';
         '<ul>' + safety.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></section>');
     }
 
+    // 知っておくこと：1つずつ「確定／一般／未確認」の札と、出典・確かめた日を出す
+    if ((it.topics || []).length) {
+      var TCLS = { '確定': 'ok', '一般': 'gen', '未確認': 'warn' };
+      add(section('topics', '知っておくこと', it.topics.length, '<ul class="topics">' + it.topics.map(function (t) {
+        return '<li class="topic"><details><summary class="topic-h"><span class="tstat tstat-' + (TCLS[t.status] || 'warn') + '">' + esc(t.status || '未確認') + '</span><b>' + esc(t.title) + '</b></summary>' +
+          '<p>' + esc(t.body) + '</p><p class="topic-src">出典：' + esc(t.source || '（なし）') +
+          (t.sourceDate ? '／公表・版：' + esc(t.sourceDate) : '') + '／確かめた日：' + esc(t.checkedOn || '未確認') + '</p></details></li>';
+      }).join('') + '</ul><p class="muted small">確定＝公式の原文で確かめた／一般＝一般的な考え方（原文は未確認）／未確認＝確かめるまで決まりや値として使わない</p>', false));
+    }
     // 道具・測定器：道具置き場とつなぐ
     var linked = (it.tools || []).map(function (tid) { return window.GK_TOOLS.find(tid); }).filter(Boolean);
     if (linked.length || toolList.length) {
@@ -358,15 +347,15 @@ var GK_APP_VERSION = '1.10';
         (toolList.length ? '<div class="table-wrap"><table class="values"><thead><tr><th>道具</th><th>何に使うか</th><th>場面</th></tr></thead><tbody>' + toolList.map(function (t) {
           return '<tr><td>' + esc(t.name) + '</td><td>' + esc(t.use) + '</td><td class="src">' + esc(t.scene || '') +
             (t.basis ? '<span class="basis ' + (t.basis.indexOf('推測') >= 0 ? 'guess' : 'doc') + '">' + esc(t.basis) + '</span>' : '') + '</td></tr>';
-        }).join('') + '</tbody></table></div>' : ''), true));
+        }).join('') + '</tbody></table></div>' : ''), false));
     }
 
     // 手順書
     var A = window.GK_ANIM_FOR(it.id);
-    if (it.steps.length) add(section('steps', '手順書', it.steps.length, stepsHtml(it, A, 'chk-'), true));
+    if (it.steps.length) add(section('steps', '手順書', it.steps.length, stepsHtml(it, A, 'chk-'), f.group === 'proc'));
 
     // 確かめるところ
-    if (checksList.length) add(section('checks', '確かめるところ', checksList.length, list(checksList), true));
+    if (checksList.length) add(section('checks', '確かめるところ', checksList.length, list(checksList), false));
 
     // 大事な数値
     if (it.values.length) {
@@ -378,19 +367,19 @@ var GK_APP_VERSION = '1.10';
         }).join('') + '</tbody></table></div>' +
         (it.valuesNote ? '<p class="caution"><span class="caution-mark" aria-hidden="true">!</span>' + esc(it.valuesNote) + '</p>' : '') +
         '<p class="hint">「要確認」は、条文や資料でまだ確かめていない値です。</p>';
-      add(section('values', '大事な数値', it.values.length, table, true));
+      add(section('values', '大事な数値', it.values.length, table, false));
     }
 
     // 動きで見る（試験方法のページで、アニメがあるときだけ）
     var FIG = window.GK_FIG_FOR(it);
     if (FIG && window.GK_FIGS[FIG]) {
       var fg = window.GK_FIGS[FIG];
-      add(section(A ? 'fig' : 'motion', A ? 'しくみを動きで見る' : '動きで見る', fg.tabs.length + 'つ', '<p class="fig-sub">' + esc(fg.sub || '') + '</p><div id="item-fig">' + window.GK_FIG_PLAYER.html(fg) + '</div>', true));
+      add(section(A ? 'fig' : 'motion', A ? 'しくみを動きで見る' : '動きで見る', fg.tabs.length + 'つ', '<p class="fig-sub">' + esc(fg.sub || '') + '</p><div id="item-fig">' + window.GK_FIG_PLAYER.html(fg) + '</div>', false));
     }
     var motion = !A && !FIG && f.group === 'test' && it.motion && window.GK_MOTION && window.GK_MOTION[it.motion];
     if (A) {
       add(section('motion', FIG ? '試験の結線と操作を動きで見る' : '動きで見る', null, '<div id="item-anim">' + window.GK_ANIM_PLAYER.html(A.anim, esc(A.anim.title) + 'のアニメ') + '</div>' +
-        '<p class="hint">' + esc(A.anim.title) + '。手順書の「▶ 動きで見る」から、その場面に飛べます。表示の数値と電圧は例です。</p>', true));
+        '<p class="hint">' + esc(A.anim.title) + '。手順書の「▶ 動きで見る」から、その場面に飛べます。表示の数値と電圧は例です。</p>', false));
     }
     if (motion) {
       add(section('motion', '動きで見る', null,
@@ -402,7 +391,7 @@ var GK_APP_VERSION = '1.10';
           '<button type="button" class="btn" data-motion="next" aria-label="次の場面">次 ▶</button></div>' +
           '<div class="motion-dots" data-motion-dots></div>' +
           '<p class="hint">試作：見た目を決めるための1場面です。手順書のチェック欄はそのまま使えます。</p>' +
-        '</div>', true));
+        '</div>', false));
     }
 
     // 過去事例
@@ -424,6 +413,8 @@ var GK_APP_VERSION = '1.10';
       }).join(''), false));
     }
 
+    // 5 根拠・記録
+    html += '<h2 class="group-title layer-title">根拠・記録</h2>';
     // 元資料（資料の記録につながっていれば開ける）
     if (!it.sources.length) add(section('sources', '元資料', 0, '<p class="muted">まだつながっている資料はありません。「✎ 書き直す」の「元資料」からつなげます。</p><a class="btn more-link" href="#docs-add-' + esc(it.id) + '">＋ 資料を登録してつなぐ</a>', false));
     else {
@@ -437,6 +428,18 @@ var GK_APP_VERSION = '1.10';
 
     // メモ
     if (it.memo) add(section('memo', 'メモ', null, '<p class="memo">' + esc(it.memo) + '</p>', false));
+    // この項目の情報（場面・よく起きる度合い・別名・更新日）：選ぶ・直すためのもので、読むときにはふだん要らない
+    html += section('info', 'この項目の情報', null,
+      '<div class="meta">' + (it.internal ? '<span class="mark-internal">社内の記録</span>' : '') + '<span class="updated">最終更新 ' + fmtDate(it.updated) + '</span></div>' +
+      '<div class="freq-pick scene-item" role="group" aria-label="場面"><span class="aliases-label">場面</span>' + window.GK_SCENES.map(function (x) {
+        var on = (it.scenes || []).indexOf(x.id) >= 0;
+        return '<button type="button" class="freq-btn s-' + x.id + (on ? ' on' : '') + '" data-item-scene="' + x.id + '" aria-pressed="' + on + '">' + x.name + '</button>';
+      }).join('') + '</div>' +
+      (f.group === 'trouble' && !it.testItem ? '<div class="freq-pick" role="group" aria-label="よく起きる度合い"><span class="aliases-label">よく起きる度合い</span>' +
+        [['high', '多い'], ['mid', 'ふつう'], ['low', '少ない'], ['', '未設定']].map(function (o) {
+          return '<button type="button" class="freq-btn' + ((it.freq || '') === o[0] ? ' on' : '') + '" data-freq="' + o[0] + '" aria-pressed="' + ((it.freq || '') === o[0]) + '">' + o[1] + '</button>';
+        }).join('') + '</div>' : '') +
+      (it.aliases.length ? '<p class="aliases"><span class="aliases-label">別名</span>' + it.aliases.map(function (a) { return '<span class="alias">' + esc(a) + '</span>'; }).join('') + '</p>' : ''), false);
 
     if (!shown) html += '<div class="empty"><p>まだ中身がありません（見出しだけの項目です）。</p>' + later('中身の書き込みは第2段階でできるようになります。まとめ集の読み込みでも入れられます（設定）。') + '</div>';
     else html += '<p class="hint">中身のない区切りは表示していません。</p>';
