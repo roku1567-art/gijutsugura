@@ -29,9 +29,12 @@
         '<div class="ed-field"><label for="ed-field">棚・分野</label><select id="ed-field" data-f="field">' + ctx.fields.map(function (f) {
           return '<option value="' + esc(f.id) + '"' + (f.id === it.field ? ' selected' : '') + '>' + esc(f.shelfName + ' → ' + f.name) + '</option>';
         }).join('') + '</select></div>' +
-        '<div class="ed-field"><span class="ed-label">確かめたか</span><div class="ed-seg">' +
+        '<div class="ed-field"><span class="ed-label">中身（本人が確かめたか）</span><div class="ed-seg">' +
         '<button type="button" class="freq-btn' + (it.status === 'checked' ? ' on' : '') + '" data-ed="status" data-v="checked" aria-pressed="' + (it.status === 'checked') + '">確認済み</button>' +
-        '<button type="button" class="freq-btn' + (it.status !== 'checked' ? ' on' : '') + '" data-ed="status" data-v="needs-check" aria-pressed="' + (it.status !== 'checked') + '">要確認</button></div></div>' +
+        '<button type="button" class="freq-btn' + (it.status !== 'checked' ? ' on' : '') + '" data-ed="status" data-v="needs-check" aria-pressed="' + (it.status !== 'checked') + '">下書き</button></div></div>' +
+        (ctx.isDaily ? '<div class="ed-field"><span class="ed-label">現場との照合（この現場のやり方・設備と照らし合わせたか）</span><div class="ed-seg">' +
+        '<button type="button" class="freq-btn' + (it.siteCheck === 'done' ? ' on' : '') + '" data-ed="site" data-v="done" aria-pressed="' + (it.siteCheck === 'done') + '">照合済み</button>' +
+        '<button type="button" class="freq-btn' + (it.siteCheck !== 'done' ? ' on' : '') + '" data-ed="site" data-v="" aria-pressed="' + (it.siteCheck !== 'done') + '">未照合</button></div></div>' : '') +
         '<div class="ed-field"><span class="ed-label">使う道具</span><div class="ed-chips">' + ctx.tools.map(function (t) {
           var on = (it.tools || []).indexOf(t.id) >= 0;
           return '<button type="button" class="freq-btn' + (on ? ' on' : '') + '" data-ed="tool" data-v="' + t.id + '" aria-pressed="' + on + '">' + esc(t.name) + '</button>';

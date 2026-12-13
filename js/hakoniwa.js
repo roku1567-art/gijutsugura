@@ -195,7 +195,7 @@
       '<a class="sheet-main" href="' + link + '">' + esc(linkLabel) + '<span class="sheet-count">' + items.length + '件</span></a>';
     if (items.length) {
       html += '<ul class="sheet-list">' + items.slice(0, 4).map(function (it) {
-        return '<li><a href="#item-' + it.id + '"><span>' + esc(it.name) + '</span>' + ctx.badge(it.status) + '</a></li>';
+        return '<li><a href="#item-' + it.id + '"><span>' + esc(it.name) + '</span>' + ctx.badge(it) + '</a></li>';
       }).join('') + '</ul>';
     } else {
       html += '<p class="sheet-empty">まだ項目はありません（項目の追加は第2段階）。</p>';

@@ -1,5 +1,5 @@
 // 技術蔵：画面の行き来と、まとめページの表示。
-var GK_APP_VERSION = '1.9';
+var GK_APP_VERSION = '1.10';
 // 画面のアドレス：#home / #shelf-<棚> / #field-<分野> / #item-<項目> / #docs / #docs-add(-<項目>) / #doc-<資料> / #search / #add / #config
 (function () {
   var data = window.GK_STORE.load();
@@ -82,9 +82,41 @@ var GK_APP_VERSION = '1.9';
       return last ? '<span aria-current="page">' + esc(c[0]) + '</span>' : '<a href="' + c[1] + '">' + esc(c[0]) + '</a>';
     }).join('<span class="sep" aria-hidden="true">›</span>') + '</nav>';
   }
-  function badge(status) {
-    var s = STATUS[status] || STATUS['needs-check'];
-    return '<span class="badge ' + s.cls + '">' + s.label + '</span>';
+  // 札は軸ごとに分ける（設計思想：1つの記号に複数の意味を持たせない）
+  //  中身：下書き／確認済み／見出しだけ  ・ 出典：確定／一部確定／未確認／記録なし ・ 現場との照合：照合済み／未照合（日常の棚だけ）
+  //  色の役目：緑＝済んでいる、黄＝気を付ける、灰＝まだ手を付けていない（気付かせる必要は小さい）
+  function axes(it) {
+    var content = it.stub && !(it.summary || []).length ? { label: '見出しだけ', cls: 'gray' } :
+      it.status === 'checked' ? { label: '確認済み', cls: 'ok' } : { label: '下書き', cls: 'warn' };
+    var tc = { '確定': 0, '一般': 0, '未確認': 0 }, vOk = 0, vNo = 0;
+    (it.topics || []).forEach(function (t) { tc[t.status in tc ? t.status : '未確認'] += 1; });
+    (it.values || []).forEach(function (v) { var empty = !String(v.value || '').replace(/[（）()]|空欄/g, '').trim(); if (v.checkedOn && !empty) vOk += 1; else vNo += 1; });
+    var ok = tc['確定'] + vOk, all = ok + tc['一般'] + tc['未確認'] + vNo, parts = [];
+    if (it.topics && it.topics.length) parts.push('話題：確定' + tc['確定'] + '・一般' + tc['一般'] + '・未確認' + tc['未確認']);
+    if (vOk + vNo) parts.push('数値：確かめた' + vOk + '・未確認' + vNo);
+    var source = !all ? { label: '記録なし', cls: 'gray' } : ok === all ? { label: '確定', cls: 'ok' } : ok ? { label: '一部確定', cls: 'warn' } : { label: '未確認', cls: 'warn' };
+    source.detail = parts.join('／');
+    var f = field(it.field), site = f && f.shelf === 'daily' ? (it.siteCheck === 'done' ? { label: '照合済み', cls: 'ok' } : { label: '未照合', cls: 'gray' }) : null;
+    return { content: content, source: source, site: site };
+  }
+  // 一覧の札：中身と出典の2つだけ（大まかに見る）
+  function badge(it) {
+    if (!it || typeof it !== 'object') { var s0 = STATUS[it] || STATUS['needs-check']; return '<span class="badge ' + s0.cls + '">' + s0.label + '</span>'; }
+    var a = axes(it);
+    return '<span class="badges"><span class="badge ' + a.content.cls + '">' + a.content.label + '</span>' +
+      '<span class="badge ' + a.source.cls + '" title="出典">出典 ' + a.source.label + '</span></span>';
+  }
+  // まとめページの札：3つの軸を、名前つきで並べる。見方は畳んでおく
+  function axesRow(it) {
+    var a = axes(it);
+    function chip(name, x) { return '<span class="axis"><small>' + name + '</small><span class="badge ' + x.cls + '">' + x.label + '</span></span>'; }
+    return '<div class="axes">' + chip('中身', a.content) + chip('出典', a.source) + (a.site ? chip('現場との照合', a.site) : '') + '</div>' +
+      (a.source.detail ? '<p class="axes-detail">' + esc(a.source.detail) + '</p>' : '') +
+      '<details class="axes-help"><summary>札の見方</summary><ul>' +
+      '<li><b>中身</b>：下書き＝まだ本人が確かめていない／確認済み＝本人が中身を確かめた／見出しだけ＝中身がまだない</li>' +
+      '<li><b>出典</b>：話題と大事な数値の、出典の確かさ。確定＝公式の原文で確かめた／一部確定＝確かめていないものが残る／未確認＝まだ1つも確かめていない／記録なし＝話題も数値もない</li>' +
+      (a.site ? '<li><b>現場との照合</b>：この現場（自社の蓄電所）のやり方・設備と照らし合わせたか</li>' : '') +
+      '<li>色：緑＝済んでいる／黄＝気を付ける／灰＝まだ手を付けていない</li></ul></details>';
   }
   // 外へのリンク・写真は http(s) と画像データだけ通す（読み込んだ文章に危ないアドレスが入っていても動かない）
   function safeUrl(u, img) {
@@ -147,7 +179,7 @@ var GK_APP_VERSION = '1.9';
       html += '<section class="scene-list"><h2 class="group-title">「' + window.GK_SCENE_NAME[curScene] + '」で使う項目（' + sItems.length + '件）</h2>' +
         (sItems.length ? '<div class="item-list">' + sItems.slice(0, 6).map(function (it) {
           var f = field(it.field);
-          return '<a class="item-row" href="#item-' + it.id + '"><span class="item-main"><span class="item-name">' + esc(it.name) + '</span><span class="item-sum">' + esc(shelf(f.shelf).name + ' ・ ' + f.name) + '</span></span>' + badge(it.status) + '</a>';
+          return '<a class="item-row" href="#item-' + it.id + '"><span class="item-main"><span class="item-name">' + esc(it.name) + '</span><span class="item-sum">' + esc(shelf(f.shelf).name + ' ・ ' + f.name) + '</span></span>' + badge(it) + '</a>';
         }).join('') + '</div>' : '<p class="muted">まだありません。項目のページで場面の印を付けると、ここに出ます。</p>') +
         (sItems.length > 6 ? '<a class="btn more-link" href="#scene-' + curScene + '">すべて見る（' + sItems.length + '件）</a>' : '') +
         '<a class="btn more-link" href="#tools-' + curScene + '">「' + window.GK_SCENE_NAME[curScene] + '」の道具を見る</a></section>';
@@ -227,7 +259,7 @@ var GK_APP_VERSION = '1.9';
       html += '<div class="item-list">' + list.map(function (it) {
         return '<a class="item-row" href="#item-' + it.id + '"><span class="item-main"><span class="item-name">' + esc(it.name) + '</span>' +
           '<span class="item-sum">' + esc(it.summary[0] || (it.stub ? '見出しだけ（中身はまだ）' : '')) + '</span>' +
-          '<span class="item-marks">' + marks(it) + '</span></span>' + badge(it.status) + '</a>';
+          '<span class="item-marks">' + marks(it) + '</span></span>' + badge(it) + '</a>';
       }).join('') + '</div>';
     }
     view.innerHTML = html;
@@ -258,7 +290,7 @@ var GK_APP_VERSION = '1.9';
     data.shelves.slice().sort(byOrder).forEach(function (sh) { fieldsOf(sh.id).forEach(function (x) { fl.push({ id: x.id, name: x.name, shelfName: sh.name }); }); });
     view.innerHTML = crumbs([[s.name, '#shelf-' + s.id], [f.name, '#field-' + f.id], [it.name, '']]) +
       '<header class="item-head"><h1>' + esc(it.name) + '</h1></header>' +
-      window.GK_EDITOR.html(it, { fields: fl, tools: window.GK_TOOLS.TOOLS.map(function (t) { return { id: t.id, name: t.name }; }), docs: data.docs.map(function (d) { return { id: d.id, name: d.name }; }) });
+      window.GK_EDITOR.html(it, { isDaily: (field(it.field) || {}).shelf === 'daily', fields: fl, tools: window.GK_TOOLS.TOOLS.map(function (t) { return { id: t.id, name: t.name }; }), docs: data.docs.map(function (d) { return { id: d.id, name: d.name }; }) });
   }
   function renderItem(id) {
     var it = item(id);
@@ -270,7 +302,7 @@ var GK_APP_VERSION = '1.9';
     noteSeen('item', it.id);
     html += '<header class="item-head"><div class="item-title"><h1>' + esc(it.name) + '</h1><button type="button" class="btn edit-btn" data-edit-start>✎ 書き直す</button></div>' +
       '<div class="star-row">' + starBtn('item', it.id) + '</div>' +
-      '<div class="meta">' + badge(it.status) + (it.internal ? '<span class="mark-internal">社内の記録</span>' : '') + '<span class="updated">最終更新 ' + fmtDate(it.updated) + '</span></div>' +
+      axesRow(it) + '<div class="meta">' + (it.internal ? '<span class="mark-internal">社内の記録</span>' : '') + '<span class="updated">最終更新 ' + fmtDate(it.updated) + '</span></div>' +
       '<div class="freq-pick scene-item" role="group" aria-label="場面"><span class="aliases-label">場面</span>' + window.GK_SCENES.map(function (x) {
         var on = (it.scenes || []).indexOf(x.id) >= 0;
         return '<button type="button" class="freq-btn s-' + x.id + (on ? ' on' : '') + '" data-item-scene="' + x.id + '" aria-pressed="' + on + '">' + x.name + '</button>';
@@ -660,7 +692,7 @@ var GK_APP_VERSION = '1.9';
         if (r.tool) return '<a class="item-row" href="#tool-' + r.tool.id + '"><span class="item-main"><span class="item-name">' + esc(r.tool.name) + '</span><span class="item-sum">道具 ・ ' + esc(r.tool.full) + '</span></span></a>';
         var f = field(r.it.field);
         return '<a class="item-row" href="#item-' + r.it.id + '"><span class="item-main"><span class="item-name">' + esc(r.it.name) + '</span><span class="item-sum">' + esc(shelf(f.shelf).name + ' ・ ' + f.name) + '</span>' +
-          '<span class="item-marks">' + marks(r.it) + '</span></span>' + badge(r.it.status) + '</a>';
+          '<span class="item-marks">' + marks(r.it) + '</span></span>' + badge(r.it) + '</a>';
       }).join('') + '</div>';
     }
     view.innerHTML = html;
@@ -900,7 +932,7 @@ var GK_APP_VERSION = '1.9';
         var li = itemsOf(f.id).filter(function (it) { return items.indexOf(it) >= 0; });
         if (!li.length) return;
         html += '<h2 class="group-title">' + esc(sh.name + ' ・ ' + f.name) + '</h2><div class="item-list">' + li.map(function (it) {
-          return '<a class="item-row" href="#item-' + it.id + '"><span class="item-main"><span class="item-name">' + esc(it.name) + '</span><span class="item-marks">' + marks(it) + '</span></span>' + badge(it.status) + '</a>';
+          return '<a class="item-row" href="#item-' + it.id + '"><span class="item-main"><span class="item-name">' + esc(it.name) + '</span><span class="item-marks">' + marks(it) + '</span></span>' + badge(it) + '</a>';
         }).join('') + '</div>';
       });
     });
@@ -987,7 +1019,7 @@ var GK_APP_VERSION = '1.9';
       var items = data.items.filter(function (it) { return window.GK_ZUKAN_FOR(it).indexOf(zz) >= 0; });
       var tl = window.GK_TOOLS.TOOLS.filter(function (t) { return (zz.tools || []).indexOf(t.id) >= 0; });
       document.getElementById('zukan-rel').innerHTML = (items.length || tl.length) ? '<section class="panel"><h2>つながっている項目・道具</h2><div class="item-list">' +
-        items.map(function (it) { return '<a class="item-row" href="#item-' + it.id + '"><span class="item-main"><span class="item-name">' + esc(it.name) + '</span></span>' + badge(it.status) + '</a>'; }).join('') +
+        items.map(function (it) { return '<a class="item-row" href="#item-' + it.id + '"><span class="item-main"><span class="item-name">' + esc(it.name) + '</span></span>' + badge(it) + '</a>'; }).join('') +
         tl.map(function (t) { return '<a class="item-row" href="#tool-' + t.id + '"><span class="item-main"><span class="item-name">' + esc(t.name) + '</span><span class="item-sum">道具 ・ ' + esc(t.full) + '</span></span></a>'; }).join('') +
         '</div></section>' : '';
     }
@@ -1410,6 +1442,7 @@ var GK_APP_VERSION = '1.9';
       else if (act === 'src-add') { it.sources = it.sources || []; it.sources.push({ doc: '', pages: '' }); focusSel = '[data-src-i="' + (it.sources.length - 1) + '"] [data-rf="doc"]'; }
       else if (act === 'src-del') it.sources.splice(i, 1);
       else if (act === 'status') it.status = ed.getAttribute('data-v');
+      else if (act === 'site') it.siteCheck = ed.getAttribute('data-v');
       else if (act === 'tool') { var tv = ed.getAttribute('data-v'); it.tools = it.tools || []; var at2 = it.tools.indexOf(tv); if (at2 >= 0) it.tools.splice(at2, 1); else it.tools.push(tv); }
       touch(it); window.GK_STORE.save(data);
       var y = window.scrollY; renderEditor(it); window.scrollTo(0, y);

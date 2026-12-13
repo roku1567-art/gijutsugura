@@ -280,7 +280,7 @@
       }
       html += '<section class="panel"><h2>手持ちの型番</h2><p class="muted">未登録。型番と仕様（直流の上限など）は、端末の中のデータで登録します（第2段階）。</p></section>';
       html += '<section class="panel"><h2>この道具を使う項目</h2>' + (items.length ? '<div class="item-list">' + items.map(function (it) {
-        return '<a class="item-row" href="#item-' + it.id + '"><span class="item-main"><span class="item-name">' + esc(it.name) + '</span><span class="item-sum">' + esc(it.summary[0] || '') + '</span></span>' + ctx.badge(it.status) + '</a>';
+        return '<a class="item-row" href="#item-' + it.id + '"><span class="item-main"><span class="item-name">' + esc(it.name) + '</span><span class="item-sum">' + esc(it.summary[0] || '') + '</span></span>' + ctx.badge(it) + '</a>';
       }).join('') + '</div>' : '<p class="muted">まだありません。項目の追加は第2段階でできるようになります。</p>') + '</section>';
       html += '<section class="panel"><h2>資料</h2>' + (docs.length ? '<ul class="sources">' + docs.map(function (d) {
         return '<li><a class="source" href="#doc-' + d.id + '"><span class="doc-kind">' + esc(d.kind) + '</span><span class="doc-name">' + esc(d.name) + '</span></a></li>';
