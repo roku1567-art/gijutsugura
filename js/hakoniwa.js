@@ -171,6 +171,14 @@
       '<button type="button" class="icon-btn sheet-close" data-sheet-close aria-label="閉じる">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>';
 
+    // 設備のツリー（自社の蓄電所）。設備のページには、操作・トラブル・試験の項目と道具・練習問題・資料がまとまっている
+    var nid = window.GK_TREE && window.GK_TREE.HAKO[e.id], nd = nid && window.GK_TREE.find(nid);
+    if (nd) {
+      var nn = ctx.items ? ctx.items().filter(function (it) { return (it.nodes || []).some(function (x) { return window.GK_TREE.below(nid).indexOf(x) >= 0; }); }).length : 0;
+      html += '<section class="sheet-sec"><h3>設備のページ</h3><a class="sheet-main" href="#node-' + nid + '">' + esc(window.GK_TREE.short(nd)) + 'の設備のページを開く<span class="sheet-count">' + nn + '件</span></a>' +
+        '<p class="sheet-note">' + esc(nd.role) + '</p></section>';
+    }
+
     // まとめ（技術蔵）
     var items = [], link, linkLabel;
     if (e.link) {

@@ -1,5 +1,5 @@
 // 技術蔵：画面の行き来と、まとめページの表示。
-var GK_APP_VERSION = '1.13';
+var GK_APP_VERSION = '1.14';
 // 画面のアドレス：#home / #shelf-<棚> / #field-<分野> / #item-<項目> / #docs / #docs-add(-<項目>) / #doc-<資料> / #search / #add / #config
 (function () {
   var data = window.GK_STORE.load();

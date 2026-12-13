@@ -360,6 +360,13 @@
       '<p class="muted small">この問題で分かるのは、出力の表示とその理由まで。隔離・無電圧は確かめていません。</p></details>';
     html += '<details class="ldetails"><summary>まだ分からないこと（要確認）</summary><ul>' + ZERO_UNKNOWN.concat(p.unknown || []).map(function (d) { return '<li>' + esc(d) + '</li>'; }).join('') + '</ul></details>';
     html += '<p class="muted small">値の札：' + ['train', 'ex', 'none'].map(kindTag).join(' ') + '。実機の仕様値は「資料の値」、現場の設定は「設定値（要確認）」の札で分けます。</p>';
+    // 見た建物を、設備のページで見直す（判断が終わってから出す。練習の途中では町を離れない）
+    var T = window.GK_TREE, seenN = T ? TOWN.areas.filter(function (a) { return st.seen[a.id]; }).map(function (a) { return [a, T.ofArea(a.id)]; }).filter(function (r) { return r[1]; }) : [];
+    if (seenN.length) {
+      html += '<details class="ldetails"><summary>見た建物を、設備のページで見直す</summary><ul class="tnode-links">' + seenN.map(function (r) {
+        return '<li><a href="#node-' + r[1] + '"><span class="town-no">' + r[0].no + '</span>' + esc(r[0].name) + ' → ' + esc(T.short(T.find(r[1]))) + '</a></li>';
+      }).join('') + '</ul></details>';
+    }
     var nextP = set.problems[x.i + 1];
     html += '<div class="btn-row">' + (p.link ? '<a class="btn" href="' + p.link[0] + '">' + esc(p.link[1]) + '</a>' : '') + '<button type="button" class="btn" data-tretry>もう一度はじめから</button>' +
       (nextP ? '<a class="btn primary" href="#learn-' + nextP.id + '">次の問題へ</a>' : '') + '<a class="btn" href="#learn">練習の一覧へ</a></div></section>';

@@ -76,5 +76,13 @@
     return { ids: ids, unknown: unknown };
   }
 
-  window.GK_TREE = { NODES: NODES, DRILLS: DRILLS, DOC_EQUIP: DOC_EQUIP, find: find, children: children, path: path, below: below, drillsOf: drillsOf, short: short, match: match };
+  // 練習の町の建物 → 設備の枝（同じ id の枝があればそれ、なければいちばん上の枝）
+  function ofArea(aid) {
+    return find(aid) && find(aid).area === aid ? aid :
+      (NODES.filter(function (n) { return n.area === aid; }).sort(function (a, b) { return path(a.id).length - path(b.id).length; })[0] || {}).id || null;
+  }
+  // ホームの箱庭の設備 → 設備の枝（太陽光は自社の蓄電所にないので、つながない）
+  var HAKO = { pcs: 'pcs', battery: 'bat', comm: 'comm', board: 'board' };
+
+  window.GK_TREE = { ofArea: ofArea, HAKO: HAKO, NODES: NODES, DRILLS: DRILLS, DOC_EQUIP: DOC_EQUIP, find: find, children: children, path: path, below: below, drillsOf: drillsOf, short: short, match: match };
 })();
