@@ -1009,3 +1009,13 @@ body.immersive .fig-card { border: 0; padding: 0; background: transparent; }
 .topic details summary::-webkit-details-marker { display: none; }
 .topic details summary b::after { content: ' ›'; color: var(--ink-dim); }
 .topic details[open] summary b::after { content: ' ⌄'; }
+/* 設備のツリー：設備の中の場所（まとめページ）と、設備のページ */
+.place { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 8px 0 0; font-size: 14px; }
+.place-path { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 8px; }
+.place-path a { color: var(--gold); text-decoration: none; }
+.place-path .sep { color: var(--ink-dim); }
+.node-fig { margin: 12px 0 8px; }
+.node-fig figcaption { font-size: 12px; color: var(--ink-dim); margin-top: 4px; }
+.node-pic { width: 100%; height: auto; border-radius: 10px; display: block; }
+.node-up { display: inline-block; margin: 6px 0 4px; color: var(--gold); text-decoration: none; font-weight: 700; }
+.place-root { text-decoration: none; }

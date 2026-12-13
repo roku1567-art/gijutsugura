@@ -250,7 +250,7 @@
         id: newId(e), field: e.fieldId, name: e.path.name, aliases: [], tools: [], internal: !!e.internal, freq: e.freq || '', scenes: e.scenes || null,
         safety: p.safety, toolList: p.toolList, checks: p.checks, summary: p.summary,
         steps: steps(p.steps, 0), values: p.values, valuesNote: '', ai: [], cases: cases(p.cases),
-        sources: p.sources.map(docRef), memo: p.memo.join('\n'), status: 'needs-check', updated: day,
+        sources: p.sources.map(docRef), memo: p.memo.join('\n'), nodes: [], status: 'needs-check', updated: day,
         origin: 'user', edited: true, imported: day
       };
       if (!it.scenes) {

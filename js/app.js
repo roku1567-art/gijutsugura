@@ -1,5 +1,5 @@
 // 技術蔵：画面の行き来と、まとめページの表示。
-var GK_APP_VERSION = '1.11';
+var GK_APP_VERSION = '1.12';
 // 画面のアドレス：#home / #shelf-<棚> / #field-<分野> / #item-<項目> / #docs / #docs-add(-<項目>) / #doc-<資料> / #search / #add / #config
 (function () {
   var data = window.GK_STORE.load();
@@ -189,6 +189,7 @@ var GK_APP_VERSION = '1.11';
     html += '<nav class="home-links" aria-label="道具と図鑑">' +
       '<a class="home-link" href="#tools">' + icon('toolbox') + '<span><b>道具置き場</b><small>測定器を場面で選ぶ</small></span></a>' +
       '<a class="home-link" href="#zukan">' + icon('meter') + '<span><b>しくみ図鑑</b><small>電気の動きを絵で見る</small></span></a>' +
+      '<a class="home-link wide" href="#node-site">' + icon('battery') + '<span><b>設備から探す</b><small>蓄電所のツリー：系統との境 → ダウントランス → PCS → 蓄電池 …</small></span></a>' +
       '<a class="home-link wide" href="#learn">' + icon('comm') + '<span><b>保安の練習</b><small>出力ゼロの手がかり集め・通信断の調査・判断室（仮想の教材）</small></span></a>' +
       '<a class="home-link wide" href="#howto">' + icon('tester') + '<span><b>使い方を動きで見る</b><small>道具ごとの使い方を、動く絵で順に（一覧）</small></span></a></nav>';
 
@@ -303,7 +304,7 @@ var GK_APP_VERSION = '1.11';
     noteSeen('item', it.id);
     html += '<header class="item-head"><div class="item-title"><h1>' + esc(it.name) + '</h1><button type="button" class="btn edit-btn" data-edit-start>✎ 書き直す</button></div>' +
       '<div class="star-row">' + starBtn('item', it.id) + '</div>' +
-      axesRow(it) +
+      placeRow(it) + axesRow(it) +
       '</header>';
 
     // 階層（設計思想②）：
@@ -1041,6 +1042,70 @@ var GK_APP_VERSION = '1.11';
     return { items: function () { return data.items; }, docs: function () { return data.docs; }, badge: badge, crumbs: crumbs };
   }
   // ---- 保安の練習（仮想の教材）----
+  // ---- 設備のツリー（js/tree.js）----
+  // 設備の中の場所：項目が付いている枝ごとに「蓄電所 › PCS › 直流側」を出す。押すとその枝へ（下から上へたどる道）
+  function placeRow(it) {
+    var T = window.GK_TREE, ns = (it.nodes || []).filter(function (n) { return T.find(n); });
+    if (!ns.length) return '';
+    // 根（蓄電所（全体））は毎回くり返さず、見出しの「蓄電所の中」から1回だけたどれるようにする
+    return '<div class="place"><a class="aliases-label place-root" href="#node-site">設備の中の場所（蓄電所）</a>' + ns.map(function (n) {
+      var pp = T.path(n); if (pp.length > 1) pp = pp.slice(1);
+      return '<span class="place-path">' + pp.map(function (x) { return '<a href="#node-' + x.id + '">' + esc(x.name) + '</a>'; }).join('<span class="sep" aria-hidden="true">›</span>') + '</span>';
+    }).join('') + '</div>';
+  }
+  var NODE_GROUPS = [['proc', '操作・手順'], ['trouble', 'トラブル'], ['test', '試験・測定']];
+  function renderNode(id) {
+    var T = window.GK_TREE, n = T.find(id);
+    if (!n) return renderMissing();
+    var p = T.path(id), kids = T.children(id), root = !n.parent;
+    // 根は自分の枝だけ。ほかの枝は、自分と下の枝ぜんぶの項目を集める
+    var ids = root ? [id] : T.below(id);
+    var its = data.items.filter(function (it) { return (it.nodes || []).some(function (x) { return ids.indexOf(x) >= 0; }); });
+    function countBelow(cid) { var b = T.below(cid); return data.items.filter(function (it) { return (it.nodes || []).some(function (x) { return b.indexOf(x) >= 0; }); }).length; }
+    var html = crumbs([['ホーム', '#home']].concat(p.map(function (x, i) { return [x.name, i === p.length - 1 ? '' : '#node-' + x.id]; })));
+    // 1 絵と役割
+    html += '<header class="page-head"><p class="page-kicker">設備のツリー</p><h1>' + esc(n.name) + '</h1><p class="page-note">' + esc(n.role) + '</p>' +
+      (n.confirm ? '<p class="axes-note">要確認：' + esc(n.confirm) + '</p>' : '') + '</header>';
+    var pic = n.area && window.GK_DRILL ? window.GK_DRILL.zoom(n.area) : (root && window.GK_DRILL ? '<img class="node-pic" src="' + window.GK_DRILL.TOWN.img + '" alt="蓄電所の全体の絵">' : '');
+    if (pic) html += '<figure class="node-fig">' + pic + '<figcaption>練習の町の絵（見立て。台数・配線は演出）</figcaption></figure>';
+    // 2 上の枝・下の枝
+    if (n.parent) { var up = T.find(n.parent); html += '<a class="node-up" href="#node-' + up.id + '">↑ 上の枝：' + esc(up.name) + '</a>'; }
+    if (kids.length) html += '<h2 class="group-title">下の枝</h2><div class="field-list">' + kids.map(function (k) {
+      var c = countBelow(k.id);
+      return '<a class="field-row" href="#node-' + k.id + '"><span class="field-name">' + esc(k.name) + (k.confirm ? ' <span class="basis guess">要確認</span>' : '') + '</span>' +
+        '<span class="count' + (c ? '' : ' zero') + '">' + c + '件</span><span class="chev" aria-hidden="true">›</span></a>';
+    }).join('') + '</div>';
+    // 3 この設備の項目（種類ごと）。下の枝から来た項目には、どの枝かを添える
+    html += '<h2 class="group-title">' + (root ? '全体に関わる項目' : 'この設備の項目') + '</h2>';
+    if (!its.length) html += '<p class="muted">まだ付いている項目はありません。</p>';
+    NODE_GROUPS.forEach(function (g) {
+      var li = its.filter(function (it) { return (field(it.field) || {}).group === g[0]; });
+      if (!li.length) return;
+      html += '<h3 class="sub-h">' + g[1] + '</h3><div class="item-list">' + li.map(function (it) {
+        var from = root ? [] : (it.nodes || []).filter(function (x) { return ids.indexOf(x) >= 0 && x !== id; }).map(function (x) { return T.find(x).name; });
+        var sum = from.length && (it.nodes || []).indexOf(id) < 0 ? '下の枝：' + from.join('・') : (it.summary[0] || '');
+        return '<a class="item-row" href="#item-' + it.id + '"><span class="item-main"><span class="item-name">' + esc(it.name) + '</span><span class="item-sum">' + esc(sum) + '</span></span>' + badge(it) + '</a>';
+      }).join('') + '</div>';
+    });
+    // 使う道具（項目から集める）・練習問題・資料
+    var tids = [];
+    its.forEach(function (it) { (it.tools || []).forEach(function (t) { if (tids.indexOf(t) < 0) tids.push(t); }); });
+    var tools = tids.map(function (t) { return window.GK_TOOLS.find(t); }).filter(Boolean);
+    if (tools.length) html += '<h2 class="group-title">使う道具</h2><p class="aliases">' + tools.map(function (t) { return '<a class="alias tool-link" href="#tool-' + t.id + '">' + esc(t.name) + '</a>'; }).join('') + '</p>';
+    var qs = T.drillsOf(ids).map(function (q) {
+      var dq = window.GK_DRILL && window.GK_DRILL.find(q), lq = !dq && window.GK_LEARN && window.GK_LEARN.find(q);
+      var title = dq ? dq.p.title : lq ? lq.title : '';
+      return title ? '<a class="item-row" href="#learn-' + q + '"><span class="item-main"><span class="item-name">' + esc(title) + '</span></span><span class="chev" aria-hidden="true">›</span></a>' : '';
+    }).filter(Boolean);
+    if (qs.length) html += '<h2 class="group-title">練習問題</h2><div class="item-list">' + qs.join('') + '</div>';
+    var ds = data.docs.filter(function (d) { var e = T.DOC_EQUIP[d.equip]; return e && ids.indexOf(e) >= 0; });
+    if (ds.length) html += '<h2 class="group-title">資料</h2><ul class="sources">' + ds.map(function (d) {
+      return '<li><a class="source" href="#doc-' + esc(d.id) + '"><span class="doc-kind">' + esc(d.kind) + '</span><span class="doc-name">' + esc(d.name) + '</span></a></li>';
+    }).join('') + '</ul>';
+    html += '<p class="address">このページのアドレス：<code>#node-' + esc(n.id) + '</code>' + (n.solvia ? '（SOLVIAの設備の分け方：' + esc(n.solvia) + '）' : '') + '</p>';
+    view.innerHTML = html;
+  }
+
   function renderLearnList() {
     view.innerHTML = crumbs([['ホーム', '#home'], ['保安の練習', '']]) + window.GK_LEARN.listHtml((data.learn || {}).answers);
   }
@@ -1114,6 +1179,7 @@ var GK_APP_VERSION = '1.11';
       else if (kind === 'scene') renderScene(id);
       else if (kind === 'myplan') renderMyPlan(id);
       else if (kind === 'learn') renderLearn(id);
+      else if (kind === 'node') renderNode(id);
       else if (kind === 'tool' && window.GK_TOOLS.find(id)) {
         var tl = window.GK_TOOLS.find(id);
         view.innerHTML = window.GK_TOOLS.pageHtml(tl, toolCtx());
@@ -1346,7 +1412,7 @@ var GK_APP_VERSION = '1.11';
       if (data.items.some(function (x) { return x.field === fid && x.name === nm; })) { document.getElementById('add-msg').textContent = 'この分野に同じ名前の項目があります。別の名前にしてください。'; return; }
       var grp = (field(fid) || {}).group;
       var nit = { id: 'u' + Date.now().toString(36), field: fid, name: nm, aliases: [], tools: [], safety: [], toolList: [], checks: [], summary: [], steps: [], values: [], valuesNote: '',
-        ai: [], cases: [], sources: [], memo: '', status: 'needs-check', updated: todayStr(), origin: 'user', edited: true, internal: false, freq: '', scenes: grp === 'trouble' ? ['trouble'] : [] };
+        ai: [], cases: [], sources: [], memo: '', nodes: [], status: 'needs-check', updated: todayStr(), origin: 'user', edited: true, internal: false, freq: '', scenes: grp === 'trouble' ? ['trouble'] : [] };
       data.items.push(nit); window.GK_STORE.save(data);
       editId = nit.id; location.hash = '#item-' + nit.id;
       return;

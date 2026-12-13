@@ -7,8 +7,8 @@ window.GK_SEED = function () {
   var today = '2026-11-15';
   var d = {
     format: 'gijutsugura',
-    version: 10,      // データの形の版（store.js の SCHEMA と同じ）
-    seedVersion: 8,  // 見本の中身の版
+    version: 11,      // データの形の版（store.js の SCHEMA と同じ）
+    seedVersion: 9,  // 見本の中身の版
     savedAt: null,
     removedSamples: [],
     site: window.GK_SITE_DEFAULT(), // この現場の設備（基本はパネルなしの低圧の蓄電所。js/plans.js）
@@ -333,6 +333,15 @@ window.GK_SEED = function () {
     'cable-theft': ['trouble'], 'connector-burn': ['trouble', 'daily'], 'panel-crack-hotspot': ['trouble', 'daily']
   };
   d.items.forEach(function (it) { it.scenes = SC[it.id] || []; });
+  // 設備のツリーの枝（js/tree.js）。1つの項目を、いくつの枝に付けてもよい。パネル・高圧・計測器の項目は付けない
+  var ND = {
+    'pre-work-check': ['site'], 'pcs-start-stop': ['pcs', 'bat-ctrl', 'ems'], 'pcs-stop': ['pcs', 'grid'],
+    'voltage-rise-curtail': ['grid', 'pcs-ac'], 'lightning-damage': ['pcs', 'comm'],
+    'insulation-test': ['pcs-ac', 'pcs-dc', 'bat', 'trans', 'board'], 'insulation-fault-locate': ['site'], 'thermo-inspection': ['site'],
+    'battery-voltage-temp': ['bat-ctrl', 'bat-mod'], 'elb-trip-test': ['board'],
+    'snow': ['yard'], 'animal-damage': ['yard'], 'cable-theft': ['yard']
+  };
+  d.items.forEach(function (it) { it.nodes = ND[it.id] || []; });
   // 見本は一般的な内容だけ：社内の記録の印なし、よく起きる度合いは未設定
   d.items.forEach(function (it) { it.internal = false; it.freq = ''; it.values.forEach(function (v) { v.kindNote = ''; }); });
   return d;

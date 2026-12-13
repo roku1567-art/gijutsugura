@@ -11,7 +11,7 @@
 // ■ 識別番号（id）は一度決めたら変えない（#item-<id> のアドレスになり、SOLVIA からも開くため）。
 (function () {
   var KEY = 'gijutsugura.v1'; // 保存の名前は変えない（変えると今のデータが読めなくなる）
-  var SCHEMA = 10;
+  var SCHEMA = 11;
   var LISTS = ['shelves', 'fields', 'items', 'docs'];
   var memory = null;
   var persistent = true;
@@ -64,6 +64,12 @@
         if (pp.weather == null) pp.weather = ex.weather;
         if (!pp.compare) pp.compare = ex.compare;
       });
+    },
+    // 10 → 11：設備のツリー。項目に nodes（付ける枝の id。js/tree.js）を足す。書き直した見本にも、見本の付け先を入れる
+    10: function (d) {
+      var seedNodes = {};
+      window.GK_SEED().items.forEach(function (x) { seedNodes[x.id] = x.nodes || []; });
+      (d.items || []).forEach(function (it) { if (!Array.isArray(it.nodes)) it.nodes = it.origin === 'sample' && seedNodes[it.id] ? seedNodes[it.id].slice() : []; });
     },
     // 9 → 10：保安の練習の記録（learn.answers：{ q, at, ok, judge, bad, tags, axes }。この端末の中だけ）
     9: function (d) { d.learn = d.learn || { answers: [] }; },

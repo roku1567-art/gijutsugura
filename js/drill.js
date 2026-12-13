@@ -401,5 +401,5 @@
         s.problems.map(function (p) { return rowFn(p.id, p.title, '建物を押して記録を集め、時刻を照合して判断する'); }).join('') + '</div>';
     }).join('');
   }
-  window.GK_DRILL = { TOWN: TOWN, SETS: SETS, find: findProblem, grade: grade, caseHtml: caseHtml, bind: bind, listRows: listRows };
+  window.GK_DRILL = { zoom: function (areaId) { var a = TOWN.areas.filter(function (x) { return x.id === areaId; })[0]; return a ? zoomHtml(a, null) : ''; }, TOWN: TOWN, SETS: SETS, find: findProblem, grade: grade, caseHtml: caseHtml, bind: bind, listRows: listRows };
 })();
