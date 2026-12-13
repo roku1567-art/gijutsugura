@@ -8,7 +8,7 @@ window.GK_SEED = function () {
   var d = {
     format: 'gijutsugura',
     version: 11,      // データの形の版（store.js の SCHEMA と同じ）
-    seedVersion: 9,  // 見本の中身の版
+    seedVersion: 10,  // 見本の中身の版
     savedAt: null,
     removedSamples: [],
     site: window.GK_SITE_DEFAULT(), // この現場の設備（基本はパネルなしの低圧の蓄電所。js/plans.js）
@@ -249,6 +249,7 @@ window.GK_SEED = function () {
     id: 'instrument-calibration', field: 'meter-qa', name: '計測器の校正と品質管理（基本）',
     aliases: ['校正', '検査', '校正証明書', '検査成績書', '試験成績書', 'トレーサビリティ', '体系図', 'JCSS', '製造番号', '代替器', '日常点検', '計測器'],
     sample: true, tools: ['megger', 'earth', 'tester', 'detector', 'clamp', 'thermo', 'relay', 'withstand'],
+    leadFigs: ['cal-ladder', 'cal-timeline'],
     draftNote: '下書き：一般的な考え方をまとめた案です。「確定」の札は、公式の原文で確かめたものだけに付けています。メーカーごとの書類の取り寄せ方と、法令上の校正の要件は、確かめるまで載せません（要確認）。',
     summary: [
       '校正＝標準と比べて「ずれ」を確かめて記録すること。検査＝決めた基準に合うかを見て、合否を決めること',

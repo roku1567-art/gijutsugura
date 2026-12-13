@@ -1,5 +1,5 @@
 // 技術蔵：画面の行き来と、まとめページの表示。
-var GK_APP_VERSION = '1.14';
+var GK_APP_VERSION = '1.15';
 // 画面のアドレス：#home / #shelf-<棚> / #field-<分野> / #item-<項目> / #docs / #docs-add(-<項目>) / #doc-<資料> / #search / #add / #config
 (function () {
   var data = window.GK_STORE.load();
@@ -295,6 +295,11 @@ var GK_APP_VERSION = '1.14';
       '<header class="item-head"><h1>' + esc(it.name) + '</h1></header>' +
       window.GK_EDITOR.html(it, { tree: window.GK_TREE, isDaily: (field(it.field) || {}).shelf === 'daily', fields: fl, tools: window.GK_TOOLS.TOOLS.map(function (t) { return { id: t.id, name: t.name }; }), docs: data.docs.map(function (d) { return { id: d.id, name: d.name }; }) });
   }
+  var seedFigMap = null;
+  function seedLeadFigs(id) {
+    if (!seedFigMap) { seedFigMap = {}; window.GK_SEED().items.forEach(function (x) { if (x.leadFigs) seedFigMap[x.id] = x.leadFigs; }); }
+    return seedFigMap[id] || null;
+  }
   function renderItem(id) {
     var it = item(id);
     if (!it) return renderMissing();
@@ -317,6 +322,9 @@ var GK_APP_VERSION = '1.14';
     function list(arr) { return '<ul class="points">' + arr.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>'; }
     var safety = it.safety || [], toolList = it.toolList || [], checksList = it.checks || [];
 
+    // 絵（設計思想 ① 絵から入る）。書き直した見本にも、見本の絵を出す（絵はコード側にあり、文章ではないため）
+    var lf = it.leadFigs || (it.origin === 'sample' ? seedLeadFigs(it.id) : null);
+    if (lf && window.GK_LEADFIG) add(window.GK_LEADFIG.html(lf));
     if (it.summary.length) add('<section class="lead" aria-label="要点">' + list(it.summary) + '</section>');
     if (window.GK_ZUKAN_FOR(it).length) add('<p class="aliases lead-pics"><span class="aliases-label">絵で見る</span>' + zukanChips(window.GK_ZUKAN_FOR(it)) + '</p>');
     // 始める前に（前提・許可）：たたまずに出す
