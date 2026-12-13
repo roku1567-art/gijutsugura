@@ -1019,3 +1019,6 @@ body.immersive .fig-card { border: 0; padding: 0; background: transparent; }
 .node-pic { width: 100%; height: auto; border-radius: 10px; display: block; }
 .node-up { display: inline-block; margin: 6px 0 4px; color: var(--gold); text-decoration: none; font-weight: 700; }
 .place-root { text-decoration: none; }
+/* 書き直し：設備の枝を選ぶ（上の枝ごとに1行） */
+.ed-tree { display: grid; gap: 8px; margin-top: 6px; }
+.ed-branch { padding-left: 8px; border-left: 3px solid var(--line, #ccc); }

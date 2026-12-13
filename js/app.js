@@ -1,5 +1,5 @@
 // 技術蔵：画面の行き来と、まとめページの表示。
-var GK_APP_VERSION = '1.12';
+var GK_APP_VERSION = '1.13';
 // 画面のアドレス：#home / #shelf-<棚> / #field-<分野> / #item-<項目> / #docs / #docs-add(-<項目>) / #doc-<資料> / #search / #add / #config
 (function () {
   var data = window.GK_STORE.load();
@@ -293,7 +293,7 @@ var GK_APP_VERSION = '1.12';
     data.shelves.slice().sort(byOrder).forEach(function (sh) { fieldsOf(sh.id).forEach(function (x) { fl.push({ id: x.id, name: x.name, shelfName: sh.name }); }); });
     view.innerHTML = crumbs([[s.name, '#shelf-' + s.id], [f.name, '#field-' + f.id], [it.name, '']]) +
       '<header class="item-head"><h1>' + esc(it.name) + '</h1></header>' +
-      window.GK_EDITOR.html(it, { isDaily: (field(it.field) || {}).shelf === 'daily', fields: fl, tools: window.GK_TOOLS.TOOLS.map(function (t) { return { id: t.id, name: t.name }; }), docs: data.docs.map(function (d) { return { id: d.id, name: d.name }; }) });
+      window.GK_EDITOR.html(it, { tree: window.GK_TREE, isDaily: (field(it.field) || {}).shelf === 'daily', fields: fl, tools: window.GK_TOOLS.TOOLS.map(function (t) { return { id: t.id, name: t.name }; }), docs: data.docs.map(function (d) { return { id: d.id, name: d.name }; }) });
   }
   function renderItem(id) {
     var it = item(id);
@@ -732,6 +732,7 @@ var GK_APP_VERSION = '1.12';
     var backup = readBackup();
     html += '<section class="panel" id="import-panel"><h2>まとめ集を読み込む</h2>' +
       '<p>まとめ集（「## 日常 → 通信 → 項目名」の形の文章）を、項目に変えて入れます。入るのは<b>この端末の中だけ</b>です。</p>' +
+      '<p class="muted">項目の下に「- 設備：PCS › 直流側、蓄電池」の行があると、その設備の枝に付けます。見つからない言葉は付けずにメモに残します。</p>' +
       '<div class="btn-row"><label class="btn file-btn" for="import-file">ファイルを選ぶ</label>' +
       '<input class="sr-only" type="file" id="import-file" accept=".md,.txt,.markdown,text/plain,text/markdown"></div>' +
       '<details class="paste"><summary>文章を貼り付けて読み込む</summary>' +
@@ -1276,7 +1277,14 @@ var GK_APP_VERSION = '1.12';
       return;
     }
     pending = { parsed: parsed, plan: pl };
-    function names(list) { return '<ul class="import-list">' + list.map(function (e) { return '<li>' + esc(e.path.shelf + ' → ' + e.path.field + ' → ' + e.path.name) + '</li>'; }).join('') + '</ul>'; }
+    function names(list) {
+      return '<ul class="import-list">' + list.map(function (e) {
+        var nd = (e.nodes || []).map(function (id) { var n = window.GK_TREE.find(id); return n ? window.GK_TREE.short(n) : id; });
+        return '<li>' + esc(e.path.shelf + ' → ' + e.path.field + ' → ' + e.path.name) +
+          (nd.length ? '<br><small>設備：' + esc(nd.join('・')) + '</small>' : '') +
+          ((e.nodeUnknown || []).length ? '<br><small class="warn-text">設備の枝が見つからない言葉：' + esc(e.nodeUnknown.join('・')) + '（メモに残します）</small>' : '') + '</li>';
+      }).join('') + '</ul>';
+    }
     box.innerHTML = '<div class="import-box"><h3>読み込む前の確認</h3>' +
       '<dl class="kv"><dt>新しい項目</dt><dd>' + pl.create.length + '件' + (pl.create.some(function (e) { return e.internal; }) ? '（社内の記録を含む）' : '') + '</dd><dt>足す項目</dt><dd>' + pl.merge.length + '件（今ある項目に足す）</dd><dt>新しい資料</dt><dd>' + pl.docs.length + '件（ファイルは未登録・未整理）</dd></dl>' +
       (pl.create.length ? '<details><summary>新しい項目を見る</summary>' + names(pl.create) + '</details>' : '') +
@@ -1512,6 +1520,7 @@ var GK_APP_VERSION = '1.12';
       else if (act === 'src-del') it.sources.splice(i, 1);
       else if (act === 'status') it.status = ed.getAttribute('data-v');
       else if (act === 'site') it.siteCheck = ed.getAttribute('data-v');
+      else if (act === 'node') { var nv = ed.getAttribute('data-v'); it.nodes = it.nodes || []; var at3 = it.nodes.indexOf(nv); if (at3 >= 0) it.nodes.splice(at3, 1); else it.nodes.push(nv); }
       else if (act === 'tool') { var tv = ed.getAttribute('data-v'); it.tools = it.tools || []; var at2 = it.tools.indexOf(tv); if (at2 >= 0) it.tools.splice(at2, 1); else it.tools.push(tv); }
       touch(it); window.GK_STORE.save(data);
       var y = window.scrollY; renderEditor(it); window.scrollTo(0, y);

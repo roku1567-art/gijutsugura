@@ -108,7 +108,7 @@
     }
     function start(path, mode) {
       flushTable();
-      cur = { path: path, mode: mode, parts: blank(), internal: !!path.internal, freq: '', scenes: null };
+      cur = { path: path, mode: mode, parts: blank(), internal: !!path.internal, freq: '', scenes: null, nodes: [], nodeUnknown: [] };
       out.entries.push(cur);
       sec = null; scene = ''; addMode = mode === 'add';
     }
@@ -145,6 +145,14 @@
       // 場面：「場面：年次・トラブル」（竣工・年次・日常・トラブル）
       var sc = t.replace(/\*\*/g, '').replace(/^[-*・]\s*/, '').match(/^場面[：:]\s*(.+)$/);
       if (sc) { cur.scenes = scenesOf(sc[1]); return; }
+      // 設備：「設備：PCS › 直流側、蓄電池」→ 設備の枝。見つからない言葉はメモに残す（推測で付けない）
+      var nd = t.replace(/\*\*/g, '').replace(/^[-*・]\s*/, '').match(/^設備(?:の枝)?[：:]\s*(.+)$/);
+      if (nd && window.GK_TREE) {
+        var mt = window.GK_TREE.match(stripMd(nd[1]));
+        mt.ids.forEach(function (id) { if (cur.nodes.indexOf(id) < 0) cur.nodes.push(id); });
+        mt.unknown.forEach(function (w) { cur.nodeUnknown.push(w); });
+        return;
+      }
       // 区切りの見出し「**要点**」「**① 施工検査（使い始める前）**」
       if (bold) {
         var k = sectionKey(bold[1]);
@@ -227,6 +235,7 @@
       return list.map(function (t, i) { return { id: 'm' + (from + i + 1), text: t, caution: '', photo: null }; });
     }
     function cases(list) { return list.map(function (t) { return { what: t, cause: '', action: '', url: '', checkedOn: day }; }); }
+    function unknownNote(e) { return (e.nodeUnknown || []).length ? ['設備（枝が見つからなかった言葉）：' + e.nodeUnknown.join('・')] : []; }
     function linkTools(it) {
       it.tools = it.tools || [];
       it.toolList.forEach(function (t) {
@@ -250,7 +259,7 @@
         id: newId(e), field: e.fieldId, name: e.path.name, aliases: [], tools: [], internal: !!e.internal, freq: e.freq || '', scenes: e.scenes || null,
         safety: p.safety, toolList: p.toolList, checks: p.checks, summary: p.summary,
         steps: steps(p.steps, 0), values: p.values, valuesNote: '', ai: [], cases: cases(p.cases),
-        sources: p.sources.map(docRef), memo: p.memo.join('\n'), nodes: [], status: 'needs-check', updated: day,
+        sources: p.sources.map(docRef), memo: p.memo.concat(unknownNote(e)).join('\n'), nodes: (e.nodes || []).slice(), status: 'needs-check', updated: day,
         origin: 'user', edited: true, imported: day
       };
       if (!it.scenes) {
@@ -270,6 +279,9 @@
       uniqPush(it.steps, steps(p.steps.filter(function (t) { return !it.steps.some(function (s) { return s.text === t; }); }), it.steps.length), function (x) { return x.text; });
       uniqPush(it.cases, cases(p.cases), function (x) { return x.what; });
       uniqPush(it.sources, p.sources.map(docRef), function (x) { return x.doc + x.pages; });
+      it.nodes = it.nodes || [];
+      (e.nodes || []).forEach(function (id) { if (it.nodes.indexOf(id) < 0) it.nodes.push(id); });
+      p.memo = p.memo.concat(unknownNote(e));
       if (p.memo.length) it.memo = (it.memo && !/第2段階/.test(it.memo) ? it.memo + '\n' : '') + p.memo.join('\n');
       it.status = 'needs-check';
       it.updated = day;

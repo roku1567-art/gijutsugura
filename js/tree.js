@@ -48,5 +48,33 @@
   function below(id) { var out = [id]; children(id).forEach(function (c) { out = out.concat(below(c.id)); }); return out; }
   function drillsOf(ids) { return Object.keys(DRILLS).filter(function (q) { return DRILLS[q].some(function (n) { return ids.indexOf(n) >= 0; }); }); }
 
-  window.GK_TREE = { NODES: NODES, DRILLS: DRILLS, DOC_EQUIP: DOC_EQUIP, find: find, children: children, path: path, below: below, drillsOf: drillsOf };
+  // 短い名前（かっこの中を除く）。書き直しのボタンと、読み込みの照合に使う
+  function short(n) { return String(n.name).replace(/[（(][^）)]*[）)]/g, '').trim(); }
+  // 文字（「PCS › 直流側」「蓄電池、分電盤」など）から枝を探す。見つからない言葉は unknown に返す
+  function norm(t) { return String(t || '').replace(/\s+/g, '').replace(/[（(][^）)]*[）)]/g, '').toLowerCase(); }
+  function one(t) {
+    var w = norm(String(t).split(/[›>＞→]/).pop());
+    if (!w) return null;
+    if (/^(蓄電所)?全体$|^蓄電所$/.test(w)) return 'site';
+    var hit = NODES.filter(function (n) { return norm(short(n)) === w; })[0] ||
+      NODES.filter(function (n) { return w.length >= 2 && norm(short(n)).indexOf(w) === 0; })[0] ||
+      NODES.filter(function (n) { return norm(n.name).indexOf(w) >= 0 || (w.length >= 2 && norm(short(n)).indexOf(w) >= 0); })[0];
+    return hit ? hit.id : null;
+  }
+  function match(text) {
+    var ids = [], unknown = [];
+    function add(id) { if (ids.indexOf(id) < 0) ids.push(id); }
+    String(text || '').split(/[、,，／\/]/).forEach(function (p) {
+      p = p.trim(); if (!p) return;
+      var id = one(p);
+      if (id) return add(id);
+      // 「PCS・蓄電池」のような並び。ただし「敷地・安全」のような名前は上で先に当たる
+      var parts = p.split('・'), ok = parts.length > 1;
+      var got = parts.map(function (q) { return one(q); });
+      if (ok && got.every(Boolean)) got.forEach(add); else unknown.push(p);
+    });
+    return { ids: ids, unknown: unknown };
+  }
+
+  window.GK_TREE = { NODES: NODES, DRILLS: DRILLS, DOC_EQUIP: DOC_EQUIP, find: find, children: children, path: path, below: below, drillsOf: drillsOf, short: short, match: match };
 })();

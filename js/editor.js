@@ -17,6 +17,22 @@
     return '<button type="button" class="btn ' + (cls || '') + '" data-ed="' + act + '"' + (i != null ? ' data-i="' + i + '"' : '') + (label ? ' aria-label="' + label + '"' : '') + '>' + text + '</button>';
   }
 
+  // 設備の枝を選ぶ。上の枝ごとに1行。いくつ選んでもよい（同じ項目を2つ以上の枝に付けられる）
+  function nodePick(it, T) {
+    var on = it.nodes || [];
+    function chip(n, label) {
+      var o = on.indexOf(n.id) >= 0;
+      return '<button type="button" class="freq-btn' + (o ? ' on' : '') + '" data-ed="node" data-v="' + esc(n.id) + '" aria-pressed="' + o + '">' + esc(label) + '</button>';
+    }
+    var root = T.NODES.filter(function (n) { return !n.parent; })[0];
+    return '<div class="ed-field"><span class="ed-label">設備の枝（どの設備の話か。いくつ選んでもよい）</span>' +
+      '<small>選ぶと、その設備のページに出ます。蓄電所の設備でない話（パネル・高圧・計測器）は選ばなくてよい</small>' +
+      '<div class="ed-tree"><div class="ed-chips">' + chip(root, '蓄電所（全体）') + '</div>' +
+      T.children(root.id).map(function (top) {
+        return '<div class="ed-chips ed-branch">' + chip(top, T.short(top)) + T.children(top.id).map(function (c) { return chip(c, '› ' + T.short(c)); }).join('') + '</div>';
+      }).join('') + '</div></div>';
+  }
+
   window.GK_EDITOR = {
     // ctx：{ fields：[{id,name,shelfName}], tools：[{id,name}] }
     html: function (it, ctx) {
@@ -38,7 +54,7 @@
         '<div class="ed-field"><span class="ed-label">使う道具</span><div class="ed-chips">' + ctx.tools.map(function (t) {
           var on = (it.tools || []).indexOf(t.id) >= 0;
           return '<button type="button" class="freq-btn' + (on ? ' on' : '') + '" data-ed="tool" data-v="' + t.id + '" aria-pressed="' + on + '">' + esc(t.name) + '</button>';
-        }).join('') + '</div></div></section>';
+        }).join('') + '</div></div>' + (ctx.tree ? nodePick(it, ctx.tree) : '') + '</section>';
       // 文章の区切り
       h += '<section class="panel"><h2>要点・安全の注意・確かめるところ</h2>' +
         area('summary', '要点', lines(it.summary), 3, '1行に1つ。3行くらい') +
