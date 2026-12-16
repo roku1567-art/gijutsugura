@@ -275,6 +275,7 @@
         html += '<section class="panel"><h2>この機器の管理（使う前の点検・校正）</h2>' +
           '<h3 class="sub-h">使う前の点検 <span class="basis guess">一般のやり方・要確認</span></h3><ul class="points">' + t.precheck.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
           '<p class="muted small">やり方の細かいところは、その機器の取扱説明書で確かめる。使う前の点検は「動くか」を見るもので、ずれの大きさは分からない（それを測るのが校正）。</p>' +
+          (window.GK_ORDER && window.GK_ORDER.has(t.id) ? '<a class="btn more-link" href="#learn-order-' + t.id + '">練習：この順番に並べる</a>' : '') +
           '<h3 class="sub-h">校正</h3><ul class="points"><li>校正の周期：空欄（メーカーの推奨・会社の決まりで確かめる。要確認）</li><li>校正の書類は製造番号で機器と結び付く。自分の機器の製造番号・校正日・期限は SOLVIA の測定器台帳で管理する</li></ul>' +
           '<p class="muted small">校正と検査の違い・書類の役目・代替器の考え方は、下の「この道具を使う項目」の「計測器の校正と品質管理（基本）」へ。</p></section>';
       }

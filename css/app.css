@@ -1097,3 +1097,15 @@ body.immersive .fig-card { border: 0; padding: 0; background: transparent; }
 .cf-tol-card.ok { border-color: var(--ok); } .cf-tol-card.ng { border-color: var(--danger); }
 .cf-tol-card b { font-size: .82rem; } .cf-tol-card small { display: block; font-size: .72rem; color: var(--ink-dim); }
 .cf-tol-big { margin: 4px 0; font-size: 1.1rem; font-weight: 700; }
+/* 練習：使う前の点検を並べる */
+.ord-list, .ord-ans { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.ord-pool { display: grid; gap: 8px; }
+.ord-card { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 8px 12px; border: 1px dashed var(--gold); border-radius: 12px; background: var(--bg-raise); color: var(--ink); font: inherit; text-align: left; }
+.ord-card.on { border-style: solid; border-color: var(--line); }
+.ord-no { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 50%; background: var(--gold); color: var(--paper-ink); font-size: .8rem; font-weight: 700; }
+.ord-x { margin-left: auto; font-size: .72rem; color: var(--ink-dim); flex: none; }
+.ord-ans { counter-reset: ord; }
+.ord-ans li { counter-increment: ord; padding: 8px 10px 8px 36px; position: relative; border: 1px solid var(--line); border-radius: 10px; }
+.ord-ans li::before { content: counter(ord); position: absolute; left: 10px; top: 8px; font-weight: 700; color: var(--gold); }
+.ord-ans li.bad { border-color: var(--danger); }
+.ord-ans small { display: block; color: var(--ink-dim); font-size: .78rem; margin-top: 2px; }

@@ -565,6 +565,7 @@
     return '<header class="page-head"><h1>保安の練習</h1><p class="page-note">部品の名前を覚えるのではなく、「何を確かめるか」「何がまだ分からないか」「操作を保留するか」を考える練習です。</p></header>' +
       '<p class="ltag">すべて仮想の教材です。実機の診断・実際の手順ではありません。速さは見ません。「分からないので確かめる」も正解になります。</p>' +
       (window.GK_DRILL ? window.GK_DRILL.listRows(answers, rowOf) : '') +
+      (window.GK_ORDER ? window.GK_ORDER.listRows(rowOf) : '') +
       '<h2 class="group-title">通信断の調査</h2><p class="muted small">「監視できない」と「止まっている」を分ける練習。画面の見た目が同じでも、中身が違います。</p><div class="item-list">' + CASES.filter(function (c) { return c.kind === 'comm'; }).map(row).join('') + '</div>' +
       '<h2 class="group-title">復帰してよいかの判断室</h2><p class="muted small">「警報が消えた＝戻してよい」としない練習。足りないものを集めて、保留・応援・承認者への確認を選びます。</p><div class="item-list">' + CASES.filter(function (c) { return c.kind === 'judge'; }).map(row).join('') + '</div>' +
       '<h2 class="group-title">これから</h2><p class="muted small">月次点検（前回との違い探し）・年次点検の事前打ち合わせ・事故対応・技術者の成長は、同じ町に問題を足して作ります。毎日の相談・苦手の手帳も、問題がたまってから足します。</p>' +
