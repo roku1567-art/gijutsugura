@@ -1110,3 +1110,10 @@ body.immersive .fig-card { border: 0; padding: 0; background: transparent; }
 .ord-ans li.bad { border-color: var(--danger); }
 .ord-ans small { display: block; color: var(--ink-dim); font-size: .78rem; margin-top: 2px; }
 .am-end.am-go { border-color: var(--ok); background: var(--ok-bg); }
+/* 絵で見る：切り替えの札 */
+.lead-tabs { margin: 14px 0 4px; }
+.lead-tabs .aliases-label { display: block; margin: 0 0 6px; }
+.lt-bar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.lt-tab { flex: none; min-height: 44px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 22px; background: var(--bg-raise); color: var(--ink); font: inherit; font-size: .85rem; white-space: nowrap; }
+.lt-tab.on { background: var(--gold); border-color: var(--gold); color: var(--paper-ink); font-weight: 700; }
+.lt-pane .leadfig, .lt-pane .am { margin-top: 6px; }

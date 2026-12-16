@@ -1,5 +1,5 @@
 // 技術蔵：画面の行き来と、まとめページの表示。
-var GK_APP_VERSION = '1.19';
+var GK_APP_VERSION = '1.20';
 // 画面のアドレス：#home / #shelf-<棚> / #field-<分野> / #item-<項目> / #docs / #docs-add(-<項目>) / #doc-<資料> / #search / #add / #config
 (function () {
   var data = window.GK_STORE.load();
@@ -296,6 +296,13 @@ var GK_APP_VERSION = '1.19';
       window.GK_EDITOR.html(it, { tree: window.GK_TREE, isDaily: (field(it.field) || {}).shelf === 'daily', fields: fl, tools: window.GK_TOOLS.TOOLS.map(function (t) { return { id: t.id, name: t.name }; }), docs: data.docs.map(function (d) { return { id: d.id, name: d.name }; }) });
   }
   // 見本の絵・あみだ（コード側の物）。書き直した見本にも出す
+  // 絵で見る：切り替えの札
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-leadtab]'); if (!t) return;
+    var box = t.closest('[data-leadtabs]'), n = t.getAttribute('data-leadtab');
+    [].forEach.call(box.querySelectorAll('[data-leadtab]'), function (b) { var on = b === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    [].forEach.call(box.querySelectorAll('.lt-pane'), function (p) { p.hidden = p.id !== 'lt-p' + n; });
+  });
   var seedFigMap = null;
   function seedOf(id) {
     if (!seedFigMap) { seedFigMap = {}; window.GK_SEED().items.forEach(function (x) { seedFigMap[x.id] = { leadFigs: x.leadFigs || null, amida: x.amida || null }; }); }
@@ -326,9 +333,19 @@ var GK_APP_VERSION = '1.19';
 
     // 絵（設計思想 ① 絵から入る）。書き直した見本にも、見本の絵を出す（絵はコード側にあり、文章ではないため）
     var lf = it.leadFigs || (it.origin === 'sample' ? seedLeadFigs(it.id) : null);
-    if (lf && window.GK_LEADFIG) add(window.GK_LEADFIG.html(lf));
     var am = it.amida || (it.origin === 'sample' ? seedOf(it.id).amida : null);
-    if (am && window.GK_AMIDA) add(window.GK_AMIDA.html(am));
+    // 絵とあみだが2つ以上なら、切り替えの札で1つずつ見せる（設計思想 ② 一度に見る量を減らす）
+    var panes = [];
+    (lf && window.GK_LEADFIG ? lf : []).forEach(function (k) { var f = window.GK_LEADFIG.FIGS[k]; if (f) panes.push([f.title, window.GK_LEADFIG.html([k])]); });
+    if (am && window.GK_AMIDA && window.GK_AMIDA.FLOWS[am]) panes.push([window.GK_AMIDA.FLOWS[am].title.replace(/^あみだで考える：/, 'あみだ：'), window.GK_AMIDA.html(am)]);
+    if (panes.length === 1) add(panes[0][1]);
+    else if (panes.length > 1) {
+      add('<section class="lead-tabs" data-leadtabs><p class="aliases-label">絵で見る（' + panes.length + 'つ。押すと切り替わります）</p><div class="lt-bar" role="tablist">' + panes.map(function (pn, i) {
+        return '<button type="button" role="tab" class="lt-tab' + (i ? '' : ' on') + '" id="lt-t' + i + '" aria-controls="lt-p' + i + '" aria-selected="' + !i + '" data-leadtab="' + i + '">' + esc(pn[0]) + '</button>';
+      }).join('') + '</div>' + panes.map(function (pn, i) {
+        return '<div class="lt-pane" role="tabpanel" id="lt-p' + i + '" aria-labelledby="lt-t' + i + '"' + (i ? ' hidden' : '') + '>' + pn[1] + '</div>';
+      }).join('') + '</section>');
+    }
     if (it.summary.length) add('<section class="lead" aria-label="要点">' + list(it.summary) + '</section>');
     if (window.GK_ZUKAN_FOR(it).length) add('<p class="aliases lead-pics"><span class="aliases-label">絵で見る</span>' + zukanChips(window.GK_ZUKAN_FOR(it)) + '</p>');
     // 始める前に（前提・許可）：たたまずに出す
