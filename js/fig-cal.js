@@ -67,6 +67,34 @@
     return h;
   }
 
+  // ---- ずれと許される範囲：校正は「ずれ」を数値で残す。検査は「範囲に入るか」で合否を決める ----
+  // 例の値（標準 100・許される範囲 ±5）。本当の範囲は、機器ごとの仕様・書類で要確認
+  var TOL = { ref: 100, tol: 5, lo: 88, hi: 112 };
+  function tolView(v) {
+    v = Math.max(TOL.lo, Math.min(TOL.hi, Math.round(+v || TOL.ref)));
+    var d = v - TOL.ref, ok = Math.abs(d) <= TOL.tol;
+    function x(n) { return ((n - TOL.lo) / (TOL.hi - TOL.lo) * 100).toFixed(1); }
+    return '<div class="cf-tol" aria-hidden="true"><div class="cf-tol-line"></div>' +
+      '<div class="cf-tol-band" style="left:' + x(TOL.ref - TOL.tol) + '%;width:' + (x(TOL.ref + TOL.tol) - x(TOL.ref - TOL.tol)) + '%"></div>' +
+      '<span class="cf-tol-ref" style="left:' + x(TOL.ref) + '%"></span><span class="cf-tol-lab ref" style="left:' + x(TOL.ref) + '%">標準 ' + TOL.ref + '</span>' +
+      '<span class="cf-tol-gap" style="left:' + x(Math.min(v, TOL.ref)) + '%;width:' + Math.abs(x(v) - x(TOL.ref)) + '%"></span>' +
+      '<span class="cf-tol-mark ' + (ok ? 'ok' : 'ng') + '" style="left:' + x(v) + '%"></span><span class="cf-tol-lab val" style="left:' + x(v) + '%">表示 ' + v + '</span>' +
+      '<span class="cf-tol-lab lo" style="left:' + x(TOL.ref - TOL.tol) + '%">' + (TOL.ref - TOL.tol) + '</span><span class="cf-tol-lab hi" style="left:' + x(TOL.ref + TOL.tol) + '%">' + (TOL.ref + TOL.tol) + '</span></div>' +
+      '<div class="cf-tol-two">' +
+      '<div class="cf-tol-card"><b>校正（ずれを測る）</b><p class="cf-tol-big">ずれ ' + (d > 0 ? '＋' : d < 0 ? '−' : '±') + Math.abs(d) + '</p><small>表示 ' + v + ' − 標準 ' + TOL.ref + '。ずれの大きさを数値で残す。合否はここでは決めない</small></div>' +
+      '<div class="cf-tol-card ' + (ok ? 'ok' : 'ng') + '"><b>検査（範囲に入るか）</b><p class="cf-tol-big">' + (ok ? '範囲の中' : '範囲の外') + '</p><small>許される範囲 ' + (TOL.ref - TOL.tol) + '〜' + (TOL.ref + TOL.tol) + '（緑の帯）に入るかで、合否を決める</small></div></div>' +
+      '<p class="cf-say">' + (ok ? (Math.abs(d) >= TOL.tol - 1 ? '範囲の中でも、ふちに近い。ずれの数値が残っていれば、前の校正より大きくなっていないかを比べられる。' : 'ずれは小さく、範囲の中。') :
+        '範囲の外。使う前の点検（電池・0の確認など）では、このずれは分からない。だから定期の校正で測る。') + '</p>';
+  }
+  function tolHtml() {
+    return '<div class="cf-seg" role="group" aria-label="例を選ぶ"><span class="cf-seg-label">例を選ぶ（下の棒でも動かせます）</span>' +
+      [[102, '小さいずれ'], [105, 'ふち'], [108, 'はみ出す']].map(function (o) {
+        return '<button type="button" class="freq-btn" data-caltol="' + o[0] + '">' + o[1] + '</button>';
+      }).join('') + '</div>' +
+      '<label class="cf-tol-slider"><span class="sr-only">表示の値</span><input type="range" min="' + TOL.lo + '" max="' + TOL.hi + '" step="1" value="102" data-caltol-range></label>' +
+      '<div class="cf-tol-view" aria-live="polite">' + tolView(102) + '</div>';
+  }
+
   var FIGS = {
     'cal-ladder': {
       title: 'トレーサビリティの階段',
@@ -81,6 +109,12 @@
       tag: '例の日付・例の周期（本当の周期・数え始めは要確認）',
       html: function () { return timelineHtml('insp'); },
       act: function (v) { return timelineHtml(v); }
+    },
+    'cal-tolerance': {
+      title: 'ずれと許される範囲',
+      lead: '同じ計測器を標準と比べても、校正と検査では見るところが違います。表示の値を動かして、比べてみてください。',
+      tag: '例の値（標準100・許される範囲±5）。本当の範囲は、機器ごとの仕様・校正の書類で要確認',
+      html: tolHtml
     }
   };
   var KEY = { ladder: 'cal-ladder', tl: 'cal-timeline' };
@@ -97,6 +131,20 @@
       }).join('') + '</section>';
     }
   };
+  // ずれの棒：動かしている間は、棒はそのままで、下の絵と言葉だけ描き直す
+  function tolSet(box, v) {
+    box.querySelector('.cf-tol-view').innerHTML = tolView(v);
+    var r = box.querySelector('[data-caltol-range]'); if (r && +r.value !== +v) r.value = v;
+    [].forEach.call(box.querySelectorAll('[data-caltol]'), function (b) { var on = +b.getAttribute('data-caltol') === +v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  }
+  document.addEventListener('input', function (e) {
+    if (!e.target.matches || !e.target.matches('[data-caltol-range]')) return;
+    tolSet(e.target.closest('[data-cf]'), e.target.value);
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-caltol]');
+    if (b) tolSet(b.closest('[data-cf]'), b.getAttribute('data-caltol'));
+  });
   // 押したときは、その絵の中だけ描き直す（ページ全体は描き直さない）
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-calfig]');
