@@ -8,10 +8,11 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  var KIND = { contact: '連絡する', check: '確かめる', hold: '保留する', ask: '相談する', watch: '様子を見る' };
+  var KIND = { contact: '連絡する', check: '確かめる', hold: '使わない・保留する', ask: '相談する', watch: '様子を見る', go: '使う' };
 
   var FLOWS = {
     'pcs-stop-first': {
+      item: 'pcs-stop',
       title: 'あみだで考える：停止表示が出たときの最初の動き',
       lead: '1つずつ答えると、次の分かれ道に進みます。上の道を押すと、そこへ戻れます。',
       tag: '下書き・要確認（分かれ道の中身と順番は、一般の考え方で書いた案）',
@@ -55,6 +56,51 @@
         ask: { name: '保留して承認者に相談する', kind: 'ask', todo: ['くり返した回数と時刻を記録する', '承認者に相談する（何回目から相談するか：要確認）'] },
         count: { name: '今日の記録を確かめる', kind: 'check', todo: ['今日の停止の記録（履歴）を見る', '回数が分かってから、この分かれ道に戻る'] }
       }
+    }
+  };
+
+  FLOWS['substitute-inst'] = {
+    item: 'instrument-calibration',
+    title: 'あみだで考える：代替器を使ってよいか',
+    lead: '点検の日に、いつもの計測器が校正に出ていて手元にない。代わりの機器（代替器）を使ってよいかを、1つずつ考えます。',
+    tag: '下書き・要確認（代替器の決まりは、会社の決まり・保安規程・機器の仕様で確かめる）',
+    start: 'q1',
+    q: {
+      q1: { text: 'いつもの計測器は、校正などで手元にない？', choices: [
+        { label: '手元にない', next: 'q2', why: '校正中・修理中などで、いつもの機器が使えない。' },
+        { label: '手元にあり、期限の中', end: 'own', why: 'いつもの機器が使えるなら、代替器は要らない。' },
+        { label: '分からない', end: 'ledger', why: 'どこにあるか・期限はいつかを、先に台帳で確かめる。' }
+      ] },
+      q2: { text: '代わりに使える機器（代替器）は、手元にある？', choices: [
+        { label: 'ある', next: 'q3', why: '代替器の候補がある。使えるかを1つずつ確かめる。' },
+        { label: 'ない', end: 'reschedule', why: '機器がないまま点検は始められない。' },
+        { label: '分からない', end: 'ledger', why: '持っている機器は、台帳で確かめる。' }
+      ] },
+      q3: { text: '代替器の校正は、期限の中？（書類で確かめた）', choices: [
+        { label: '期限の中', next: 'q4', why: '書類の製造番号と機器の製造番号が合い、期限の中。' },
+        { label: '期限が切れている', end: 'nouse', why: '期限の切れた機器の値は、記録に使えない。' },
+        { label: '書類がない・分からない', end: 'docs', why: '書類がないと、校正されたことを示せない。' }
+      ] },
+      q4: { text: '代替器で、点検に要る範囲（電圧・レンジ）を測れる？', choices: [
+        { label: '測れる', next: 'q5', why: 'いつもの機器と同じ範囲を測れる。' },
+        { label: '測れない', end: 'spec', why: '範囲が合わない機器では、決めた試験ができない。' },
+        { label: '分からない', end: 'manual', why: '測れる範囲は、説明書の仕様で確かめる。' }
+      ] },
+      q5: { text: '代替器を使ったことを、決まりどおりに記録・承認できる？', choices: [
+        { label: 'できる（決まりが分かっている）', end: 'use', why: 'だれが・どの機器で測ったかが、あとから分かる。' },
+        { label: '決まりがない・分からない', end: 'askrule', why: '決まりが分からないまま使わない。先に聞く。' }
+      ] }
+    },
+    ends: {
+      own: { name: 'いつもの機器を使う', kind: 'go', todo: ['期限の中かを、台帳と機器のラベルで確かめる', '使う前の点検をする（「使う前の点検を並べる」の練習と同じ）'] },
+      ledger: { name: '台帳で確かめる', kind: 'check', todo: ['SOLVIAの測定器台帳で、所在（校正中・修理中など）と期限を見る', '分かってから、この分かれ道に戻る'] },
+      reschedule: { name: '点検日か、機器の手配を相談する', kind: 'ask', todo: ['点検日をずらせるかを相談する', '借りる・ほかから回すなどの手配を相談する（決まり：要確認）'] },
+      nouse: { name: 'その代替器は使わない', kind: 'hold', todo: ['期限の切れた機器では測らない', '相談して、ほかの手配を考える'] },
+      docs: { name: '校正の書類を確かめる', kind: 'check', todo: ['代替器の製造番号と、校正証明書の製造番号が合うかを見る', '書類がなければ取り寄せる。分かってから、この分かれ道に戻る'] },
+      spec: { name: 'その代替器は使わない・合う機器を探す', kind: 'hold', todo: ['測りたい電圧・範囲に合わない機器では測らない', '合う機器を探すか、相談する'] },
+      manual: { name: '仕様を確かめる', kind: 'check', todo: ['説明書で、測れる電圧・範囲を確かめる', '分かってから、この分かれ道に戻る'] },
+      use: { name: '代替器で点検する', kind: 'go', todo: ['使う前の点検をする', '記録に、代替器を使ったこと・製造番号・校正の期限を書く（書き方：要確認）'] },
+      askrule: { name: '承認者に決まりを聞く', kind: 'ask', todo: ['代替器を使うときの記録・承認の決まりを聞く（要確認）', '決まりが分かってから使う'] }
     }
   };
 
@@ -105,7 +151,7 @@
       h += '<div class="am-end am-' + e.kind + '" aria-live="polite"><p class="am-kind">行き先：' + esc(KIND[e.kind]) + '</p><h3>' + esc(e.name) + '</h3><ul>' +
         e.todo.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
         (decided >= 0 ? '<p class="am-note">行き先が決まったのは、' + (decided + 1) + 'の分かれ道（色の付いた段）です。上の段を押すと、別の道を試せます。</p>' : '') +
-        '<p class="am-note">ここでは、戻す・復旧する操作はしません。</p>' +
+        (f.item === 'pcs-stop' ? '<p class="am-note">ここでは、戻す・復旧する操作はしません。</p>' : '') +
         '<div class="btn-row"><button type="button" class="btn" data-amida="reset">はじめから</button></div></div>';
     }
     return h + '</div>';
@@ -118,7 +164,12 @@
       return '<section class="am" data-am="' + esc(key) + '" data-st=""><h2 class="cf-title">' + esc(f.title) + '</h2><p class="cf-lead">' + esc(f.lead) + '</p>' +
         html(key, []) + '<p class="cf-tag">' + esc(f.tag) + '</p></section>';
     },
-    walk: walk, endsFrom: endsFrom
+    walk: walk, endsFrom: endsFrom,
+    // 練習の一覧の行（#learn-amida-<key> で、あみだだけのページを開く）
+    listRows: function (rowOf) {
+      return '<h2 class="group-title">あみだで考える</h2><p class="muted small">1回に1つの分かれ道。通った道を押すと戻れます。中身は下書き（要確認）。</p><div class="item-list">' +
+        Object.keys(FLOWS).map(function (k) { return rowOf('amida-' + k, FLOWS[k].title.replace(/^あみだで考える：/, ''), FLOWS[k].lead); }).join('') + '</div>';
+    }
   };
   // 押したときは、その枠の中だけ描き直す
   document.addEventListener('click', function (ev) {

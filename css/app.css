@@ -1109,3 +1109,4 @@ body.immersive .fig-card { border: 0; padding: 0; background: transparent; }
 .ord-ans li::before { content: counter(ord); position: absolute; left: 10px; top: 8px; font-weight: 700; color: var(--gold); }
 .ord-ans li.bad { border-color: var(--danger); }
 .ord-ans small { display: block; color: var(--ink-dim); font-size: .78rem; margin-top: 2px; }
+.am-end.am-go { border-color: var(--ok); background: var(--ok-bg); }

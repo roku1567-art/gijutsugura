@@ -1,5 +1,5 @@
 // 技術蔵：画面の行き来と、まとめページの表示。
-var GK_APP_VERSION = '1.18';
+var GK_APP_VERSION = '1.19';
 // 画面のアドレス：#home / #shelf-<棚> / #field-<分野> / #item-<項目> / #docs / #docs-add(-<項目>) / #doc-<資料> / #search / #add / #config
 (function () {
   var data = window.GK_STORE.load();
@@ -1136,6 +1136,13 @@ var GK_APP_VERSION = '1.18';
     if (dx) {
       view.innerHTML = crumbs([['ホーム', '#home'], ['保安の練習', '#learn'], [dx.p.title, '']]) + window.GK_DRILL.caseHtml(dx);
       window.GK_DRILL.bind(view, dx, ctx);
+      return;
+    }
+    var am = /^amida-/.test(id) && window.GK_AMIDA && window.GK_AMIDA.FLOWS[id.slice(6)]; // あみだだけのページ
+    if (am) {
+      var amItem = item(am.item);
+      view.innerHTML = crumbs([['ホーム', '#home'], ['保安の練習', '#learn'], [am.title.replace(/^あみだで考える：/, ''), '']]) + window.GK_AMIDA.html(id.slice(6)) +
+        (amItem ? '<div class="btn-row"><a class="btn" href="#item-' + esc(amItem.id) + '">まとめページ「' + esc(amItem.name) + '」へ</a><a class="btn" href="#learn">練習の一覧へ</a></div>' : '');
       return;
     }
     var ox = window.GK_ORDER && window.GK_ORDER.find(id); // 使う前の点検を並べる
