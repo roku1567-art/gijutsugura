@@ -279,7 +279,11 @@
           '<h3 class="sub-h">校正</h3><ul class="points"><li>校正の周期：空欄（メーカーの推奨・会社の決まりで確かめる。要確認）</li><li>校正の書類は製造番号で機器と結び付く。自分の機器の製造番号・校正日・期限は SOLVIA の測定器台帳で管理する</li></ul>' +
           '<p class="muted small">校正と検査の違い・書類の役目・代替器の考え方は、下の「この道具を使う項目」の「計測器の校正と品質管理（基本）」へ。</p></section>';
       }
-      html += '<section class="panel"><h2>手持ちの型番</h2><p class="muted">未登録。型番と仕様（直流の上限など）は、端末の中のデータで登録します（第2段階）。</p></section>';
+      // 手持ちの型番＝この道具につながる機器パック（端末の中だけ。js/packs.js）
+      var mine = ctx.packs ? ctx.packs().filter(function (p) { return p.tool === t.id; }) : [];
+      html += '<section class="panel"><h2>手持ちの型番</h2>' + (mine.length ? '<div class="item-list">' + mine.map(function (p) {
+        return '<a class="item-row" href="#pack-' + esc(p.id) + '"><span class="item-main"><span class="item-name">' + esc(p.name) + '</span><span class="item-sum">機器パック ・ ' + esc([p.maker, '版 ' + (p.packVersion || '—')].filter(Boolean).join(' ・ ')) + '</span></span><span class="chev" aria-hidden="true">›</span></a>';
+      }).join('') + '</div>' : '<p class="muted">まだありません。型番ごとの中身（ボタン・表示・手順・安全など）は、設定の「機器パック」から読み込みます。</p>') + '</section>';
       html += '<section class="panel"><h2>この道具を使う項目</h2>' + (items.length ? '<div class="item-list">' + items.map(function (it) {
         return '<a class="item-row" href="#item-' + it.id + '"><span class="item-main"><span class="item-name">' + esc(it.name) + '</span><span class="item-sum">' + esc(it.summary[0] || '') + '</span></span>' + ctx.badge(it) + '</a>';
       }).join('') + '</div>' : '<p class="muted">まだありません。項目の追加は第2段階でできるようになります。</p>') + '</section>';

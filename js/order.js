@@ -110,16 +110,16 @@
       var same = s.steps.filter(function (x) { return x[0] === s.steps[i][0]; }).length > 1;
       return '<li><b>' + esc(s.steps[i][1]) + '</b>' + (same ? ' <span class="basis">同じ段：どちらが先でもよい</span>' : '') + '<small>' + esc(s.steps[i][2]) + '</small></li>';
     }).join('') + '</ol>';
-    html += '<p class="muted small">' + esc(NOTE) + '使う前の点検は「動くか」を見るもので、ずれの大きさは分からない（それを測るのが校正）。</p>';
-    var i0 = SETS.indexOf(s), next = SETS[i0 + 1];
-    html += '<div class="btn-row"><button type="button" class="btn" data-ord="retry">もう一度</button><a class="btn" href="#tool-' + esc(s.tool) + '">道具置き場で見る</a>' +
+    html += '<p class="muted small">' + esc(s.note || NOTE) + '使う前の点検は「動くか」を見るもので、ずれの大きさは分からない（それを測るのが校正）。</p>';
+    var i0 = SETS.indexOf(s), next = i0 >= 0 ? SETS[i0 + 1] : null;
+    html += '<div class="btn-row"><button type="button" class="btn" data-ord="retry">もう一度</button>' + (s.back ? '<a class="btn" href="' + esc(s.back[0]) + '">' + esc(s.back[1]) + '</a>' : '<a class="btn" href="#tool-' + esc(s.tool) + '">道具置き場で見る</a>') +
       (next ? '<a class="btn primary" href="#learn-order-' + esc(next.tool) + '">次の機器へ</a>' : '') + '<a class="btn" href="#learn">練習の一覧へ</a></div></section>';
     return html;
   }
 
   function caseHtml(x) {
     return '<header class="page-head"><h1 class="lh1">' + esc(x.title) + '</h1><p class="page-note">' + esc(x.set.lead) + '先にやるものから順に並べます。</p></header>' +
-      '<p class="ltag">' + esc(NOTE) + '</p><div data-ordbox></div>';
+      '<p class="ltag">' + esc(x.set.note || NOTE) + '</p><div data-ordbox></div>';
   }
   function bind(root, x, ctx) {
     var box = root.querySelector('[data-ordbox]'), st = { picked: [], done: false, how: '' };

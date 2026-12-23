@@ -11,7 +11,7 @@
 // ■ 識別番号（id）は一度決めたら変えない（#item-<id> のアドレスになり、SOLVIA からも開くため）。
 (function () {
   var KEY = 'gijutsugura.v1'; // 保存の名前は変えない（変えると今のデータが読めなくなる）
-  var SCHEMA = 11;
+  var SCHEMA = 12;
   var LISTS = ['shelves', 'fields', 'items', 'docs'];
   var memory = null;
   var persistent = true;
@@ -71,6 +71,8 @@
       window.GK_SEED().items.forEach(function (x) { seedNodes[x.id] = x.nodes || []; });
       (d.items || []).forEach(function (it) { if (!Array.isArray(it.nodes)) it.nodes = it.origin === 'sample' && seedNodes[it.id] ? seedNodes[it.id].slice() : []; });
     },
+    // 11 → 12：機器パック（packs：型番ごとの中身。端末の中だけ）と、本人の確認状態・当社運用（packNotes）
+    11: function (d) { d.packs = d.packs || []; d.packNotes = d.packNotes || {}; },
     // 9 → 10：保安の練習の記録（learn.answers：{ q, at, ok, judge, bad, tags, axes }。この端末の中だけ）
     9: function (d) { d.learn = d.learn || { answers: [] }; },
     // 5 → 6：この現場の設備（site）と、保存した計画（plans）
@@ -188,6 +190,19 @@
       return data;
     },
     save: function (data) { write(data); },
+    // 控え（書き出したファイル）から戻す。戻す前の今のデータを1つ控えておく
+    replace: function (obj) {
+      if (!obj || obj.format !== 'gijutsugura' || !Array.isArray(obj.items)) throw new Error('技術蔵の控えのファイルではありません');
+      if ((obj.version || 1) > SCHEMA) throw new Error('このアプリより新しい版の控えです。アプリを新しくしてから戻してください');
+      try { window.localStorage.setItem(KEY + '.before-restore', JSON.stringify({ at: new Date().toISOString(), raw: JSON.stringify(memory || read()) })); } catch (e) {}
+      var d = JSON.parse(JSON.stringify(obj));
+      delete d._注意;
+      migrate(d);
+      syncSamples(d);
+      write(d);
+      memory = d;
+      return d;
+    },
     reset: function () {
       var data = window.GK_SEED();
       write(data);

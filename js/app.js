@@ -1,5 +1,5 @@
 // 技術蔵：画面の行き来と、まとめページの表示。
-var GK_APP_VERSION = '1.20';
+var GK_APP_VERSION = '1.21';
 // 画面のアドレス：#home / #shelf-<棚> / #field-<分野> / #item-<項目> / #docs / #docs-add(-<項目>) / #doc-<資料> / #search / #add / #config
 (function () {
   var data = window.GK_STORE.load();
@@ -711,6 +711,11 @@ var GK_APP_VERSION = '1.20';
     window.GK_TOOLS.TOOLS.forEach(function (t) {
       if (norm(t.name + t.full + t.measures).indexOf(n) >= 0) out.push({ score: 1.5, tool: t });
     });
+    (data.packs || []).forEach(function (p) {
+      var head = norm([p.name, p.maker, p.kind].join(' '));
+      var body = norm(Object.keys(p.sections || {}).map(function (k) { return (p.sections[k] || []).map(function (e) { return (e.title || '') + (e.body || '') + (e.steps || []).join(''); }).join(' '); }).join(' '));
+      if (head.indexOf(n) >= 0) out.push({ score: 1.8, pack: p }); else if (body.indexOf(n) >= 0) out.push({ score: 0.9, pack: p });
+    });
     return out.sort(function (a, b) { return b.score - a.score; });
   }
   function renderSearch() {
@@ -722,6 +727,7 @@ var GK_APP_VERSION = '1.20';
       html += '<div class="empty"><p>「' + esc(lastQuery) + '」は見つかりませんでした。</p><p class="muted">別の言い方（例：パワコン → PCS）でも試してください。</p></div>';
     } else {
       html += '<p class="muted">' + res.length + '件</p><div class="item-list">' + res.map(function (r) {
+        if (r.pack) return '<a class="item-row" href="#pack-' + esc(r.pack.id) + '"><span class="item-main"><span class="item-name">' + esc(r.pack.name) + '</span><span class="item-sum">機器パック ・ ' + esc([r.pack.maker, r.pack.kind].filter(Boolean).join(' ・ ')) + '</span></span></a>';
         if (r.tool) return '<a class="item-row" href="#tool-' + r.tool.id + '"><span class="item-main"><span class="item-name">' + esc(r.tool.name) + '</span><span class="item-sum">道具 ・ ' + esc(r.tool.full) + '</span></span></a>';
         var f = field(r.it.field);
         return '<a class="item-row" href="#item-' + r.it.id + '"><span class="item-main"><span class="item-name">' + esc(r.it.name) + '</span><span class="item-sum">' + esc(shelf(f.shelf).name + ' ・ ' + f.name) + '</span>' +
@@ -781,7 +787,16 @@ var GK_APP_VERSION = '1.20';
       '<div class="btn-row" id="mig-row"><button type="button" class="btn" data-mig="ask">控えに戻す</button></div></section>';
     html += '<section class="panel"><h2>書き出す（控えを取る）</h2><p class="muted">全体を1つのファイルにします（資料のファイル本体＝PDF・写真は入りません）。会社の情報（現場名・型番など）も全部入るので、保存先に気をつけてください（人と共有する場所に置かない）。</p>' +
       '<div class="btn-row" id="export-row"><button type="button" class="btn" data-export>書き出す</button></div>' +
-      later('書き出したファイルを読み込んで元に戻す機能は、このあと作ります。') + '</section>';
+      '<h3 class="sub-h">控えから戻す</h3><p class="muted small">書き出したファイルを読み込んで、その時の状態に戻します。今のデータは戻す前に1つ控えておきます。資料のファイル本体（PDF・写真）は、控えに入っていないので変わりません。</p>' +
+      '<div class="btn-row"><label class="btn file-btn" for="restore-file">控えのファイルを選ぶ</label><input class="sr-only" type="file" id="restore-file" accept=".json,application/json"></div><div id="restore-row" aria-live="polite"></div></section>';
+    var packs = data.packs || [];
+    html += '<section class="panel" id="pack-panel"><h2>機器パック（型番ごとの中身）</h2><p class="muted">計測器の型番ごとの中身（ボタン・表示・手順・安全など）を、この端末の中に入れます。どこにも送りません。書き出しの控えには入ります。</p>' +
+      (packs.length ? '<ul class="trash-list">' + packs.map(function (p) {
+        return '<li class="trash-row"><span><a href="#pack-' + esc(p.id) + '"><b>' + esc(p.name) + '</b></a><small>' + esc([p.maker, p.kind, '版 ' + (p.packVersion || '—')].filter(Boolean).join(' ・ ')) + '</small></span>' +
+          '<span class="btn-row" id="pk-row-' + esc(p.id) + '"><button type="button" class="btn" data-pack-export="' + esc(p.id) + '">書き出す</button><button type="button" class="btn danger" data-pack-del="' + esc(p.id) + '">外す</button></span></li>';
+      }).join('') + '</ul>' : '<p class="muted">まだ入っていません。</p>') +
+      '<div class="btn-row"><label class="btn file-btn" for="pack-file">機器パックを読み込む</label><input class="sr-only" type="file" id="pack-file" accept=".json,application/json">' +
+      (packs.some(function (p) { return p.id === 'sample-megger'; }) ? '' : '<button type="button" class="btn" data-pack-sample>見本のパックで試す</button>') + '</div><div id="pack-msg" aria-live="polite"></div></section>';
     html += '<section class="panel"><h2>保安の練習の記録</h2><p class="muted">答え合わせの記録（' + ((data.learn || {}).answers || []).length + '回）を消します。</p><div class="btn-row"><button type="button" class="btn" data-learn-clear>練習の記録を消す</button></div></section>';
     html += '<section class="panel"><h2>最近見た</h2><p class="muted">ホームの「最近見た」の記録（' + (data.recent || []).length + '件）を消します。★はそのまま残ります。</p><div class="btn-row"><button type="button" class="btn" data-recent-clear>最近見たを消す</button></div></section>';
     html += '<section class="panel"><h2>見本データに戻す</h2><p class="muted">この端末の内容を消して、最初の見本2件に戻します。</p>' +
@@ -1069,7 +1084,7 @@ var GK_APP_VERSION = '1.20';
     });
   }
   function toolCtx() {
-    return { items: function () { return data.items; }, docs: function () { return data.docs; }, badge: badge, crumbs: crumbs };
+    return { items: function () { return data.items; }, docs: function () { return data.docs; }, packs: function () { return data.packs || []; }, badge: badge, crumbs: crumbs };
   }
   // ---- 保安の練習（仮想の教材）----
   // ---- 設備のツリー（js/tree.js）----
@@ -1173,6 +1188,139 @@ var GK_APP_VERSION = '1.20';
     view.innerHTML = crumbs([['ホーム', '#home'], ['保安の練習', '#learn'], [c.title, '']]) + window.GK_LEARN.caseHtml(c);
     window.GK_LEARN.bind(view, c, ctx);
   }
+  // ---- 機器パック（js/packs.js）。#pack-<id>~<見せ方>~<練習の番号> ----
+  function packOf(id) { return (data.packs || []).filter(function (p) { return p.id === id; })[0]; }
+  function packNotes(id) {
+    data.packNotes = data.packNotes || {};
+    var n = data.packNotes[id] = data.packNotes[id] || {};
+    n.entries = n.entries || {}; n.docs = n.docs || []; if (n.ledgerId == null) n.ledgerId = '';
+    return n;
+  }
+  var packQuiz = null;
+  function renderPack(raw) {
+    var parts = raw.split('~'), p = packOf(parts[0]), mode = parts[1] || 'field';
+    if (!p) return renderMissing();
+    var n = packNotes(p.id), tool = p.tool && window.GK_TOOLS.find(p.tool);
+    var base = [['ホーム', '#home']].concat(tool ? [['道具置き場', '#tools'], [tool.name, '#tool-' + tool.id]] : []);
+    if (mode === 'train' && parts[2] != null) {
+      var di = +parts[2], d = (p.drills || [])[di];
+      if (!d) return renderMissing();
+      var cr = crumbs(base.concat([[p.name, '#pack-' + p.id + '~train'], [d.title || '練習', '']]));
+      var lctx = { contacts: function () { return data.contacts || []; }, save: function (rec) {
+        data.learn = data.learn || { answers: [] }; data.learn.answers.push(rec); data.learn.answers = data.learn.answers.slice(-300); window.GK_STORE.save(data);
+      } };
+      if (d.type === 'order') {
+        var x = { id: 'pack-' + p.id + '-' + di, title: d.title || '使う前の点検を並べる', set: { tool: p.id, lead: d.lead || '', steps: d.steps || [],
+          note: '順番は、このパックの根拠（' + ((p.madeFrom || [])[0] || {}).doc + '）にもとづく案です。原本でも確かめます。', back: ['#pack-' + p.id + '~train', 'このパックの練習へ'] } };
+        view.innerHTML = cr + window.GK_ORDER.caseHtml(x);
+        window.GK_ORDER.bind(view, x, lctx);
+      } else if (d.type === 'choice') {
+        packQuiz = { pid: p.id, di: di, st: {} };
+        view.innerHTML = cr + '<header class="page-head"><h1 class="lh1">' + esc(d.title || '選ぶ') + '</h1>' + (d.lead ? '<p class="page-note">' + esc(d.lead) + '</p>' : '') + '</header>' +
+          '<p class="ltag">速さは見ません。「分からない：答えを見る」も正しい動きです。</p><div id="pk-quiz">' + window.GK_PACKS.choiceHtml(p, d, packQuiz.st) + '</div>' +
+          '<div class="btn-row"><a class="btn" href="#pack-' + esc(p.id) + '~train">このパックの練習へ</a></div>';
+      } else if (d.type === 'amida' && d.flow && window.GK_AMIDA) {
+        var key = 'pack:' + p.id + ':' + di;
+        window.GK_AMIDA.FLOWS[key] = d.flow;
+        view.innerHTML = cr + window.GK_AMIDA.html(key) + '<div class="btn-row"><a class="btn" href="#pack-' + esc(p.id) + '~train">このパックの練習へ</a></div>';
+      } else renderMissing();
+      return;
+    }
+    var linked = n.docs.map(function (id) { return data.docs.filter(function (d) { return d.id === id; })[0]; }).filter(Boolean);
+    view.innerHTML = crumbs(base.concat([[p.name, '']])) + window.GK_PACKS.pageHtml(p, {
+      notes: n.entries, mode: mode, tool: tool, linkedDocs: linked, owned: { ledgerId: n.ledgerId },
+      docs: data.docs.filter(function (d) { return n.docs.indexOf(d.id) < 0; })
+    });
+  }
+  function downloadJson(obj, name) {
+    var blob = new Blob([JSON.stringify(obj, null, 1)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob), link = document.createElement('a');
+    link.href = url; link.download = name;
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+  var pendingPack = null, pendingRestore = null;
+  function readJsonFile(file, done) {
+    var fr = new FileReader();
+    fr.onload = function () { var o = null; try { o = JSON.parse(String(fr.result)); } catch (er) { o = null; } done(o, file.size); };
+    fr.readAsText(file);
+  }
+  view.addEventListener('change', function (e) {
+    if (e.target.id === 'pack-file' && e.target.files[0]) {
+      readJsonFile(e.target.files[0], function (o, size) {
+        var msg = document.getElementById('pack-msg'), bad = window.GK_PACKS.check(o);
+        if (size > 2 * 1024 * 1024) bad.push('ファイルが大きすぎます（2MB まで）');
+        if (bad.length) { pendingPack = null; msg.innerHTML = '<p class="warn-text">読み込めません：</p><ul class="points">' + bad.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>'; return; }
+        pendingPack = o;
+        msg.innerHTML = '<p><b>' + esc(o.name) + '</b>（' + esc([o.maker, o.kind].filter(Boolean).join(' ・ ')) + '）：' + esc(window.GK_PACKS.diff(packOf(o.id), o)) + '</p>' +
+          '<div class="btn-row"><button type="button" class="btn primary" data-pack-add>入れる</button><button type="button" class="btn" data-pack-cancel>やめる</button></div>';
+      });
+      e.target.value = '';
+    }
+    if (e.target.id === 'restore-file' && e.target.files[0]) {
+      readJsonFile(e.target.files[0], function (o) {
+        var row = document.getElementById('restore-row');
+        if (!o || o.format !== 'gijutsugura' || !Array.isArray(o.items)) { pendingRestore = null; row.innerHTML = '<p class="warn-text">技術蔵の控えのファイルではありません。</p>'; return; }
+        pendingRestore = o;
+        row.innerHTML = '<p class="warn-text"><b>今のデータを、この控えの状態に置き換えます。</b>控えの日時：' + esc(o.savedAt ? fmtDate(o.savedAt) : '不明') + '・項目 ' + o.items.length + '件・機器パック ' + (o.packs || []).length + 'つ。今のデータは戻す前に1つ控えておきます。</p>' +
+          '<div class="btn-row"><button type="button" class="btn danger" data-restore="yes">置き換える</button><button type="button" class="btn" data-restore="no">やめる</button></div>';
+      });
+      e.target.value = '';
+    }
+    var ds = e.target.closest('[data-pk-doc]');
+    if (ds && ds.value) { var pid = location.hash.slice(6).split('~')[0]; packNotes(pid).docs.push(ds.value); window.GK_STORE.save(data); route(); }
+  });
+  view.addEventListener('input', function (e) {
+    var pid = location.hash.slice(6).split('~')[0];
+    if (e.target.matches('[data-pk-company]')) {
+      var k = e.target.closest('[data-pk-key]').getAttribute('data-pk-key'), en = packNotes(pid).entries;
+      en[k] = en[k] || {}; en[k].company = e.target.value; window.GK_STORE.save(data);
+    } else if (e.target.matches('[data-pk-ledger]')) { packNotes(pid).ledgerId = e.target.value; window.GK_STORE.save(data); }
+  });
+  view.addEventListener('click', function (e) {
+    if (e.target.closest('[data-pack-sample]')) { data.packs = data.packs || []; data.packs.push(JSON.parse(JSON.stringify(window.GK_PACKS.SAMPLE))); window.GK_STORE.save(data); renderConfig(); location.hash = '#pack-sample-megger'; return; }
+    if (e.target.closest('[data-pack-add]') && pendingPack) {
+      data.packs = (data.packs || []).filter(function (p) { return p.id !== pendingPack.id; }); data.packs.push(pendingPack);
+      var id = pendingPack.id; pendingPack = null; window.GK_STORE.save(data); location.hash = '#pack-' + id; return;
+    }
+    if (e.target.closest('[data-pack-cancel]')) { pendingPack = null; document.getElementById('pack-msg').innerHTML = ''; return; }
+    var pe = e.target.closest('[data-pack-export]');
+    if (pe) { var px = packOf(pe.getAttribute('data-pack-export')); if (px) downloadJson(px, 'pack-' + px.id + '.json'); return; }
+    var pd = e.target.closest('[data-pack-del]');
+    if (pd) {
+      var did = pd.getAttribute('data-pack-del'), row = document.getElementById('pk-row-' + did);
+      if (pd.getAttribute('data-sure') !== 'yes') { row.innerHTML = '<span class="confirm-text">外しますか？（確認状態・当社運用は残ります）</span><button type="button" class="btn danger" data-pack-del="' + esc(did) + '" data-sure="yes">外す</button><button type="button" class="btn" data-pack-keep>やめる</button>'; return; }
+      data.packs = (data.packs || []).filter(function (p) { return p.id !== did; }); window.GK_STORE.save(data); renderConfig(); return;
+    }
+    if (e.target.closest('[data-pack-keep]')) { renderConfig(); return; }
+    var rs = e.target.closest('[data-restore]');
+    if (rs) {
+      if (rs.getAttribute('data-restore') === 'yes' && pendingRestore) {
+        try { data = window.GK_STORE.replace(pendingRestore); pendingRestore = null; renderConfig(); var r2 = document.getElementById('restore-row'); if (r2) r2.innerHTML = '<p class="ok-text">控えの状態に戻しました。</p>'; }
+        catch (er) { document.getElementById('restore-row').innerHTML = '<p class="warn-text">' + esc(er.message) + '</p>'; }
+      } else { pendingRestore = null; document.getElementById('restore-row').innerHTML = ''; }
+      return;
+    }
+    var sb = e.target.closest('[data-pk-state]');
+    if (sb) {
+      var li = sb.closest('[data-pk-key]'), k2 = li.getAttribute('data-pk-key'), pid2 = location.hash.slice(6).split('~')[0], en2 = packNotes(pid2).entries, v = sb.getAttribute('data-pk-state');
+      en2[k2] = en2[k2] || {}; en2[k2].state = v; en2[k2].checkedOn = todayStr(); window.GK_STORE.save(data);
+      [].forEach.call(li.querySelectorAll('[data-pk-state]'), function (b) { var on = b === sb; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      var badgeEl = li.querySelector('.pk-state'); badgeEl.className = 'pk-state s-' + v; badgeEl.textContent = window.GK_PACKS.STATE[v];
+      return;
+    }
+    var qb = e.target.closest('[data-pk-q]');
+    if (qb && packQuiz) {
+      var qp = packOf(packQuiz.pid), qd = qp && qp.drills[packQuiz.di], qi = +qb.getAttribute('data-pk-q'), qv = +qb.getAttribute('data-v');
+      if (!qd || packQuiz.st[qi] != null) return;
+      packQuiz.st[qi] = qv;
+      var q = qd.questions[qi];
+      lctxSave({ q: 'pack-' + qp.id + '-' + packQuiz.di + '-' + qi, at: new Date().toISOString(), ok: qv === q.answer || qv === -1, how: qv === -1 ? 'look' : 'pick', tags: [] });
+      document.getElementById('pk-quiz').innerHTML = window.GK_PACKS.choiceHtml(qp, qd, packQuiz.st);
+    }
+  });
+  function lctxSave(rec) { data.learn = data.learn || { answers: [] }; data.learn.answers.push(rec); data.learn.answers = data.learn.answers.slice(-300); window.GK_STORE.save(data); }
+
   function renderMissing() {
     view.innerHTML = '<div class="empty"><p>このページは見つかりませんでした。</p><p><a href="#home">ホームへ戻る</a></p></div>';
   }
@@ -1223,6 +1371,7 @@ var GK_APP_VERSION = '1.20';
       else if (kind === 'myplan') renderMyPlan(id);
       else if (kind === 'learn') renderLearn(id);
       else if (kind === 'node') renderNode(id);
+      else if (kind === 'pack') renderPack(id);
       else if (kind === 'tool' && window.GK_TOOLS.find(id)) {
         var tl = window.GK_TOOLS.find(id);
         view.innerHTML = window.GK_TOOLS.pageHtml(tl, toolCtx());

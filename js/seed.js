@@ -7,7 +7,7 @@ window.GK_SEED = function () {
   var today = '2026-11-15';
   var d = {
     format: 'gijutsugura',
-    version: 11,      // データの形の版（store.js の SCHEMA と同じ）
+    version: 12,      // データの形の版（store.js の SCHEMA と同じ）
     seedVersion: 13,  // 見本の中身の版
     savedAt: null,
     removedSamples: [],
@@ -18,6 +18,8 @@ window.GK_SEED = function () {
     stars: [],                      // ★（よく使う）
     contacts: [],                   // 連絡先（本人が入れる。見本には入れない）
     learn: { answers: [] },         // 保安の練習の記録（答え合わせの結果）
+    packs: [],                      // 機器パック（型番ごとの中身。本人が読み込む。見本には入れない）
+    packNotes: {},                  // 機器パックへの本人の確認状態・当社運用
     shelves: [
       { id: 'daily', name: '日常', role: 'メイン', note: '自社の低圧の蓄電所（パネルなし・キュービクルなし）', order: 1 },
       { id: 'general', name: '一般', role: '参考', note: 'キュービクルのある高圧の現場', order: 2 }
