@@ -168,7 +168,7 @@
     // 練習の一覧の行（#learn-amida-<key> で、あみだだけのページを開く）
     listRows: function (rowOf) {
       return '<h2 class="group-title">あみだで考える</h2><p class="muted small">1回に1つの分かれ道。通った道を押すと戻れます。中身は下書き（要確認）。</p><div class="item-list">' +
-        Object.keys(FLOWS).map(function (k) { return rowOf('amida-' + k, FLOWS[k].title.replace(/^あみだで考える：/, ''), FLOWS[k].lead); }).join('') + '</div>';
+        Object.keys(FLOWS).filter(function (k) { return k.indexOf('pack:') !== 0; }).map(function (k) { return rowOf('amida-' + k, FLOWS[k].title.replace(/^あみだで考える：/, ''), FLOWS[k].lead); }).join('') + '</div>';
     }
   };
   // 押したときは、その枠の中だけ描き直す
